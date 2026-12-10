@@ -12,6 +12,7 @@ import org.schabi.newpipe.extractor.stream.StreamInfoItem
 import org.schabi.newpipe.local.history.HistoryRecordManager
 import org.schabi.newpipe.local.playlist.LocalPlaylistManager
 import org.schabi.newpipe.local.subscription.SubscriptionManager
+import org.schabi.newpipe.music.model.ArtistDetailData
 import org.schabi.newpipe.music.model.MoodGenreChip
 import org.schabi.newpipe.music.model.MusicArtist
 import org.schabi.newpipe.music.model.MusicCollection
@@ -188,6 +189,44 @@ class MusicRepository(private val context: Context) {
         playlistInfo.relatedItems
             .filterIsInstance<StreamInfoItem>()
             .map { it.toMusicTrack() }
+    }
+
+    suspend fun getArtistDetail(artist: MusicArtist): ArtistDetailData = withContext(Dispatchers.IO) {
+        val channelInfo = runCatching {
+            ExtractorHelper.getChannelInfo(artist.serviceId, artist.url, false).await()
+        }.getOrNull() ?: return@withContext ArtistDetailData(artist = artist)
+
+        val resolvedArtist = artist.copy(
+            name = channelInfo.name.orEmpty().ifBlank { artist.name },
+            thumbnailUrl = channelInfo.avatars.maxByOrNull { it.width }?.url ?: artist.thumbnailUrl,
+            subscriberCount = channelInfo.subscriberCount
+        )
+        val bannerUrl = channelInfo.banners.maxByOrNull { it.width }?.url
+        val firstTab = channelInfo.tabs.firstOrNull()
+        val tracks = if (firstTab != null) {
+            runCatching {
+                ExtractorHelper.getChannelTab(artist.serviceId, firstTab, false).await()
+                    .relatedItems
+                    .filterIsInstance<StreamInfoItem>()
+                    .map { it.toMusicTrack() }
+            }.getOrNull().orEmpty()
+        } else {
+            emptyList()
+        }
+
+        ArtistDetailData(
+            artist = resolvedArtist,
+            bannerUrl = bannerUrl,
+            description = channelInfo.description.orEmpty(),
+            tracks = tracks
+        )
+    }
+
+    suspend fun clearListeningHistory(): Boolean = withContext(Dispatchers.IO) {
+        runCatching {
+            historyManager.deleteWholeStreamHistory().await()
+            true
+        }.getOrDefault(false)
     }
 
     private fun StreamInfoItem.toMusicTrack(): MusicTrack = MusicTrack(

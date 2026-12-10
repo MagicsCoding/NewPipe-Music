@@ -15,6 +15,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import org.schabi.newpipe.music.data.MusicRepository
 import org.schabi.newpipe.music.data.SearchResults
+import org.schabi.newpipe.music.model.ArtistDetailData
 import org.schabi.newpipe.music.model.EqualizerUiState
 import org.schabi.newpipe.music.model.MoodGenreChip
 import org.schabi.newpipe.music.model.MusicArtist
@@ -50,6 +51,11 @@ data class MusicCollectionDetailState(
     val isLoading: Boolean = false
 )
 
+data class MusicArtistDetailState(
+    val detail: ArtistDetailData? = null,
+    val isLoading: Boolean = false
+)
+
 class MusicViewModel(application: Application) : AndroidViewModel(application) {
 
     private val repository = MusicRepository(application)
@@ -69,6 +75,9 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
     private val _collectionDetail = MutableStateFlow(MusicCollectionDetailState())
     val collectionDetail: StateFlow<MusicCollectionDetailState> = _collectionDetail.asStateFlow()
 
+    private val _artistDetail = MutableStateFlow(MusicArtistDetailState())
+    val artistDetail: StateFlow<MusicArtistDetailState> = _artistDetail.asStateFlow()
+
     private val _relatedTracks = MutableStateFlow<List<MusicTrack>>(emptyList())
     val relatedTracks: StateFlow<List<MusicTrack>> = _relatedTracks.asStateFlow()
 
@@ -77,6 +86,9 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
 
     private val _isEqualizerOpen = MutableStateFlow(false)
     val isEqualizerOpen: StateFlow<Boolean> = _isEqualizerOpen.asStateFlow()
+
+    private val _isSettingsOpen = MutableStateFlow(false)
+    val isSettingsOpen: StateFlow<Boolean> = _isSettingsOpen.asStateFlow()
 
     val playerState: StateFlow<PlayerUiState> = playerBridge.playerState
     val equalizerState: StateFlow<EqualizerUiState> = playerBridge.equalizerState
@@ -199,6 +211,47 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
 
     fun closeCollection() {
         _collectionDetail.value = MusicCollectionDetailState()
+    }
+
+    fun openArtist(artist: MusicArtist) {
+        viewModelScope.launch {
+            _artistDetail.value = MusicArtistDetailState(
+                detail = ArtistDetailData(artist = artist),
+                isLoading = true
+            )
+            val data = repository.getArtistDetail(artist)
+            _artistDetail.value = MusicArtistDetailState(
+                detail = data,
+                isLoading = false
+            )
+        }
+    }
+
+    fun openArtistByUrl(serviceId: Int, url: String, name: String) {
+        if (url.isBlank()) return
+        openArtist(MusicArtist(url = url, name = name, serviceId = serviceId))
+    }
+
+    fun closeArtist() {
+        _artistDetail.value = MusicArtistDetailState()
+    }
+
+    fun playShuffled(tracks: List<MusicTrack>) {
+        if (tracks.isEmpty()) return
+        val shuffled = tracks.shuffled()
+        playerBridge.playTracks(shuffled, 0)
+    }
+
+    fun setSettingsOpen(open: Boolean) {
+        _isSettingsOpen.value = open
+    }
+
+    fun clearListeningHistory() {
+        viewModelScope.launch {
+            if (repository.clearListeningHistory()) {
+                _homeState.update { it.copy(listenAgain = emptyList()) }
+            }
+        }
     }
 
     fun playTrack(track: MusicTrack, contextList: List<MusicTrack> = emptyList()) {

@@ -8,6 +8,13 @@ enum class MusicTab(val label: String) {
     LIBRARY("Library")
 }
 
+enum class LibraryFilter(val label: String) {
+    ALL("All"),
+    PLAYLISTS("Playlists"),
+    ARTISTS("Artists"),
+    HISTORY("History")
+}
+
 enum class PlaybackMode {
     SONG,
     VIDEO
@@ -52,6 +59,13 @@ data class MusicArtist(
     val thumbnailUrl: String? = null,
     val subscriberCount: Long = -1L,
     val serviceId: Int = 0
+)
+
+data class ArtistDetailData(
+    val artist: MusicArtist,
+    val bannerUrl: String? = null,
+    val description: String = "",
+    val tracks: List<MusicTrack> = emptyList()
 )
 
 data class MoodGenreChip(

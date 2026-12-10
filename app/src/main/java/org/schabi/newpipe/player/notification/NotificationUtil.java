@@ -22,13 +22,11 @@ import androidx.core.app.PendingIntentCompat;
 import androidx.core.app.ServiceCompat;
 import androidx.core.content.ContextCompat;
 
-import org.schabi.newpipe.MainActivity;
 import org.schabi.newpipe.R;
+import org.schabi.newpipe.music.MusicActivity;
 import org.schabi.newpipe.player.Player;
-import org.schabi.newpipe.player.PlayerIntentType;
 import org.schabi.newpipe.player.PlayerService;
 import org.schabi.newpipe.player.mediasession.MediaSessionPlayerUi;
-import org.schabi.newpipe.util.NavigationHelper;
 
 import java.util.ArrayList;
 import java.util.Collection;
@@ -272,20 +270,10 @@ public final class NotificationUtil {
     }
 
     private Intent getIntentForNotification() {
-        if (player.audioPlayerSelected() || player.popupPlayerSelected()) {
-            // Means we play in popup or audio only. Let's show the play queue
-            return NavigationHelper.getPlayQueueActivityIntent(player.getContext());
-        } else {
-            // We are playing in fragment. Don't open another activity just show fragment. That's it
-            final Intent intent = NavigationHelper.getPlayerIntent(
-                    player.getContext(), MainActivity.class, null,
-                    PlayerIntentType.AllOthers);
-            intent.putExtra(Player.RESUME_PLAYBACK, true);
-            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-            intent.setAction(Intent.ACTION_MAIN);
-            intent.addCategory(Intent.CATEGORY_LAUNCHER);
-            return intent;
-        }
+        final Intent intent = new Intent(player.getContext(), MusicActivity.class);
+        intent.putExtra(MusicActivity.EXTRA_OPEN_NOW_PLAYING, true);
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        return intent;
     }
 
 
