@@ -10,6 +10,7 @@ plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.android.legacy.kapt)
     alias(libs.plugins.google.ksp)
+    alias(libs.plugins.jetbrains.kotlin.compose)
     alias(libs.plugins.jetbrains.kotlin.parcelize)
     alias(libs.plugins.jetbrains.kotlinx.serialization)
     alias(libs.plugins.sonarqube)
@@ -126,6 +127,7 @@ configure<ApplicationExtension> {
         viewBinding = true
         buildConfig = true
         resValues = true
+        compose = true
     }
 
     packaging {
@@ -289,6 +291,15 @@ dependencies {
     // Image loading
     implementation(libs.coil.compose)
     implementation(libs.coil.network.okhttp)
+
+    // Jetpack Compose
+    implementation(libs.androidx.activity)
+    implementation(libs.jetbrains.compose.ui)
+    implementation(libs.jetbrains.compose.foundation)
+    implementation(libs.jetbrains.compose.material3)
+    implementation(libs.jetbrains.compose.preview)
+    implementation(libs.jetbrains.lifecycle.viewmodel)
+    debugImplementation(libs.jetbrains.compose.tooling)
 
     // Markdown library for Android
     implementation(libs.noties.markwon.core)

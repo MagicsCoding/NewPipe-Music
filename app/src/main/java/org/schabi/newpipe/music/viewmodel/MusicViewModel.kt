@@ -1,0 +1,230 @@
+package org.schabi.newpipe.music.viewmodel
+
+import android.app.Application
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import org.schabi.newpipe.music.data.MusicRepository
+import org.schabi.newpipe.music.data.SearchResults
+import org.schabi.newpipe.music.model.EqualizerUiState
+import org.schabi.newpipe.music.model.MoodGenreChip
+import org.schabi.newpipe.music.model.MusicArtist
+import org.schabi.newpipe.music.model.MusicCollection
+import org.schabi.newpipe.music.model.MusicTab
+import org.schabi.newpipe.music.model.MusicTrack
+import org.schabi.newpipe.music.model.PlaybackMode
+import org.schabi.newpipe.music.model.PlayerUiState
+import org.schabi.newpipe.music.model.SearchFilter
+import org.schabi.newpipe.music.player.MusicPlayerBridge
+
+data class MusicHomeUiState(
+    val isLoading: Boolean = true,
+    val listenAgain: List<MusicTrack> = emptyList(),
+    val trendingMusic: List<MusicTrack> = emptyList(),
+    val localPlaylists: List<MusicCollection> = emptyList(),
+    val subscribedArtists: List<MusicArtist> = emptyList(),
+    val moods: List<MoodGenreChip> = emptyList(),
+    val errorMessage: String? = null
+)
+
+data class MusicSearchUiState(
+    val isOpen: Boolean = false,
+    val query: String = "",
+    val filter: SearchFilter = SearchFilter.SONGS,
+    val isLoading: Boolean = false,
+    val results: SearchResults = SearchResults()
+)
+
+data class MusicCollectionDetailState(
+    val collection: MusicCollection? = null,
+    val tracks: List<MusicTrack> = emptyList(),
+    val isLoading: Boolean = false
+)
+
+class MusicViewModel(application: Application) : AndroidViewModel(application) {
+
+    private val repository = MusicRepository(application)
+    private val playerBridge = MusicPlayerBridge(application)
+
+    private val _selectedTab = MutableStateFlow(MusicTab.HOME)
+    val selectedTab: StateFlow<MusicTab> = _selectedTab.asStateFlow()
+
+    private val _homeState = MutableStateFlow(
+        MusicHomeUiState(moods = repository.getMoodAndGenreChips())
+    )
+    val homeState: StateFlow<MusicHomeUiState> = _homeState.asStateFlow()
+
+    private val _searchState = MutableStateFlow(MusicSearchUiState())
+    val searchState: StateFlow<MusicSearchUiState> = _searchState.asStateFlow()
+
+    private val _collectionDetail = MutableStateFlow(MusicCollectionDetailState())
+    val collectionDetail: StateFlow<MusicCollectionDetailState> = _collectionDetail.asStateFlow()
+
+    private val _relatedTracks = MutableStateFlow<List<MusicTrack>>(emptyList())
+    val relatedTracks: StateFlow<List<MusicTrack>> = _relatedTracks.asStateFlow()
+
+    private val _isNowPlayingExpanded = MutableStateFlow(false)
+    val isNowPlayingExpanded: StateFlow<Boolean> = _isNowPlayingExpanded.asStateFlow()
+
+    private val _isEqualizerOpen = MutableStateFlow(false)
+    val isEqualizerOpen: StateFlow<Boolean> = _isEqualizerOpen.asStateFlow()
+
+    val playerState: StateFlow<PlayerUiState> = playerBridge.playerState
+    val equalizerState: StateFlow<EqualizerUiState> = playerBridge.equalizerState
+
+    private var searchJob: Job? = null
+    private var relatedJob: Job? = null
+
+    init {
+        refreshAll()
+    }
+
+    fun bindPlayer() {
+        playerBridge.bindIfNeeded()
+    }
+
+    fun unbindPlayer() {
+        playerBridge.unbind()
+    }
+
+    fun selectTab(tab: MusicTab) {
+        _selectedTab.value = tab
+    }
+
+    fun refreshAll() {
+        viewModelScope.launch {
+            _homeState.update { it.copy(isLoading = true, errorMessage = null) }
+            val listenAgain = repository.getLocalListenAgain()
+            val playlists = repository.getLocalPlaylists()
+            val artists = repository.getSubscribedArtists()
+            val trending = repository.getTrendingMusic()
+
+            _homeState.update {
+                it.copy(
+                    isLoading = false,
+                    listenAgain = listenAgain,
+                    localPlaylists = playlists,
+                    subscribedArtists = artists,
+                    trendingMusic = trending
+                )
+            }
+        }
+    }
+
+    fun openSearch() {
+        _searchState.update { it.copy(isOpen = true) }
+    }
+
+    fun closeSearch() {
+        _searchState.update { it.copy(isOpen = false) }
+    }
+
+    fun updateSearchQuery(query: String) {
+        _searchState.update { it.copy(query = query) }
+    }
+
+    fun selectSearchFilter(filter: SearchFilter) {
+        _searchState.update { it.copy(filter = filter) }
+        if (_searchState.value.query.isNotBlank()) {
+            executeSearch()
+        }
+    }
+
+    fun executeSearch(explicitQuery: String? = null) {
+        val query = explicitQuery ?: _searchState.value.query
+        if (query.isBlank()) return
+        if (explicitQuery != null) {
+            _searchState.update { it.copy(query = explicitQuery, isOpen = true) }
+        }
+        searchJob?.cancel()
+        searchJob = viewModelScope.launch {
+            _searchState.update { it.copy(isLoading = true) }
+            val results = repository.searchMusic(query, _searchState.value.filter)
+            _searchState.update { it.copy(isLoading = false, results = results) }
+        }
+    }
+
+    fun openMood(mood: MoodGenreChip) {
+        _searchState.update {
+            it.copy(
+                isOpen = true,
+                query = mood.query,
+                filter = SearchFilter.SONGS
+            )
+        }
+        executeSearch(mood.query)
+    }
+
+    fun openCollection(collection: MusicCollection) {
+        viewModelScope.launch {
+            _collectionDetail.value = MusicCollectionDetailState(
+                collection = collection,
+                isLoading = true
+            )
+            val tracks = if (collection.isLocalPlaylist) {
+                repository.getLocalPlaylistTracks(collection.localPlaylistId)
+            } else {
+                repository.getRemotePlaylistTracks(collection.url, collection.serviceId)
+            }
+            _collectionDetail.value = MusicCollectionDetailState(
+                collection = collection,
+                tracks = tracks,
+                isLoading = false
+            )
+        }
+    }
+
+    fun closeCollection() {
+        _collectionDetail.value = MusicCollectionDetailState()
+    }
+
+    fun playTrack(track: MusicTrack, contextList: List<MusicTrack> = emptyList()) {
+        if (contextList.isNotEmpty()) {
+            val idx = contextList.indexOfFirst { it.url == track.url }.coerceAtLeast(0)
+            playerBridge.playTracks(contextList, idx)
+        } else {
+            playerBridge.playSingleTrack(track)
+        }
+        loadRelatedRadio(track)
+    }
+
+    private fun loadRelatedRadio(track: MusicTrack) {
+        relatedJob?.cancel()
+        relatedJob = viewModelScope.launch {
+            _relatedTracks.value = repository.getRelatedRadioTracks(track.url, track.serviceId)
+        }
+    }
+
+    fun setNowPlayingExpanded(expanded: Boolean) {
+        _isNowPlayingExpanded.value = expanded
+    }
+
+    fun setEqualizerOpen(open: Boolean) {
+        _isEqualizerOpen.value = open
+    }
+
+    fun togglePlayPause() = playerBridge.togglePlayPause()
+    fun skipNext() = playerBridge.skipNext()
+    fun skipPrevious() = playerBridge.skipPrevious()
+    fun seekTo(positionMs: Long) = playerBridge.seekTo(positionMs)
+    fun toggleShuffle() = playerBridge.toggleShuffle()
+    fun cycleRepeatMode() = playerBridge.cycleRepeatMode()
+    fun skipToQueueIndex(index: Int) = playerBridge.skipToQueueIndex(index)
+    fun setPlaybackMode(mode: PlaybackMode) = playerBridge.setPlaybackMode(mode)
+
+    fun setEqualizerEnabled(enabled: Boolean) = playerBridge.setEqualizerEnabled(enabled)
+    fun selectEqualizerPreset(index: Short) = playerBridge.selectEqualizerPreset(index)
+    fun setEqualizerBandLevel(bandIndex: Short, levelMb: Short) =
+        playerBridge.setEqualizerBandLevel(bandIndex, levelMb)
+
+    override fun onCleared() {
+        super.onCleared()
+        playerBridge.unbind()
+        playerBridge.releaseEqualizer()
+    }
+}
