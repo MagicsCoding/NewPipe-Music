@@ -60,6 +60,7 @@ fun ArtistScreen(
     activeTrackUrl: String?,
     bottomContentPadding: Dp,
     onBack: () -> Unit,
+    onToggleFollow: () -> Unit,
     onTrackClick: (MusicTrack, List<MusicTrack>) -> Unit,
     onPlayShuffled: (List<MusicTrack>) -> Unit,
     onDownloadTrack: (MusicTrack) -> Unit,
@@ -191,7 +192,7 @@ fun ArtistScreen(
                                 .background(GlassFillStrong)
                                 .border(1.dp, GlassBorder, RoundedCornerShape(24.dp))
                                 .clickable { onPlayShuffled(detail.tracks) }
-                                .padding(horizontal = 20.dp, vertical = 10.dp)
+                                .padding(horizontal = 18.dp, vertical = 10.dp)
                         ) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Icon(
@@ -207,6 +208,31 @@ fun ArtistScreen(
                                     color = TextPrimary
                                 )
                             }
+                        }
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(24.dp))
+                                .background(
+                                    if (detail.isSubscribed) {
+                                        MaterialTheme.colorScheme.primary.copy(alpha = 0.28f)
+                                    } else {
+                                        GlassFillStrong
+                                    }
+                                )
+                                .border(
+                                    1.dp,
+                                    if (detail.isSubscribed) MaterialTheme.colorScheme.primary else GlassBorder,
+                                    RoundedCornerShape(24.dp)
+                                )
+                                .clickable(onClick = onToggleFollow)
+                                .padding(horizontal = 18.dp, vertical = 10.dp)
+                        ) {
+                            Text(
+                                text = if (detail.isSubscribed) "Following" else "Follow",
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = TextPrimary
+                            )
                         }
                     }
                     SectionHeader(title = "Top tracks")

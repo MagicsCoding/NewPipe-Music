@@ -27,7 +27,9 @@ import org.schabi.newpipe.music.ui.components.AmbientBackdrop
 import org.schabi.newpipe.music.ui.components.FloatingMiniPlayer
 import org.schabi.newpipe.music.ui.components.FloatingNavDock
 import org.schabi.newpipe.music.ui.components.GlassNavRail
+import org.schabi.newpipe.music.ui.screens.AddToPlaylistSheet
 import org.schabi.newpipe.music.ui.screens.ArtistScreen
+import org.schabi.newpipe.music.ui.screens.AudioControlsSheet
 import org.schabi.newpipe.music.ui.screens.DiscoverScreen
 import org.schabi.newpipe.music.ui.screens.EqualizerSheet
 import org.schabi.newpipe.music.ui.screens.ExploreScreen
@@ -49,15 +51,20 @@ fun MusicApp(
         configuration.screenWidthDp >= 640
 
     val selectedTab by viewModel.selectedTab.collectAsState()
+    val selectedService by viewModel.selectedService.collectAsState()
     val homeState by viewModel.homeState.collectAsState()
     val searchState by viewModel.searchState.collectAsState()
     val collectionDetail by viewModel.collectionDetail.collectAsState()
     val artistDetail by viewModel.artistDetail.collectAsState()
     val playerState by viewModel.playerState.collectAsState()
     val relatedTracks by viewModel.relatedTracks.collectAsState()
+    val lyricsState by viewModel.lyricsState.collectAsState()
+    val sleepTimerRemainingSec by viewModel.sleepTimerRemainingSec.collectAsState()
     val isNowPlayingExpanded by viewModel.isNowPlayingExpanded.collectAsState()
     val isEqualizerOpen by viewModel.isEqualizerOpen.collectAsState()
+    val isAudioControlsOpen by viewModel.isAudioControlsOpen.collectAsState()
     val isSettingsOpen by viewModel.isSettingsOpen.collectAsState()
+    val playlistPickerTrack by viewModel.playlistPickerTrack.collectAsState()
 
     val activeTrack = playerState.currentTrack
     val dynamicAccent = ambientAccentFor(activeTrack?.title ?: activeTrack?.artist)
@@ -111,10 +118,12 @@ fun MusicApp(
                     when (selectedTab) {
                         MusicTab.DISCOVER -> DiscoverScreen(
                             homeState = homeState,
+                            selectedService = selectedService,
                             activeTrackUrl = activeUrl,
                             accentColor = dynamicAccent,
                             isLandscape = isLandscape,
                             bottomContentPadding = bottomOverlayPadding,
+                            onSelectService = { viewModel.selectService(it) },
                             onTrackClick = { track, list -> viewModel.playTrack(track, list) },
                             onCollectionClick = { collection ->
                                 viewModel.selectTab(MusicTab.LIBRARY)
@@ -157,10 +166,12 @@ fun MusicApp(
                     ) {
                         SearchScreen(
                             searchState = searchState,
+                            selectedService = selectedService,
                             moods = homeState.moods,
                             activeTrackUrl = activeUrl,
                             accentColor = dynamicAccent,
                             isLandscape = isLandscape,
+                            onSelectService = { viewModel.selectService(it) },
                             onQueryChange = { viewModel.updateSearchQuery(it) },
                             onSearchSubmit = { viewModel.executeSearch() },
                             onSuggestionClick = { suggestion -> viewModel.executeSearch(suggestion) },
@@ -191,6 +202,7 @@ fun MusicApp(
                             activeTrackUrl = activeUrl,
                             bottomContentPadding = bottomOverlayPadding,
                             onBack = { viewModel.closeArtist() },
+                            onToggleFollow = { viewModel.toggleArtistSubscription() },
                             onTrackClick = { track, list -> viewModel.playTrack(track, list) },
                             onPlayShuffled = { tracks -> viewModel.playShuffled(tracks) },
                             onDownloadTrack = onDownloadTrack
@@ -243,6 +255,8 @@ fun MusicApp(
                 NowPlayingSheet(
                     playerState = playerState,
                     relatedTracks = relatedTracks,
+                    lyricsState = lyricsState,
+                    sleepTimerRemainingSec = sleepTimerRemainingSec,
                     accentColor = dynamicAccent,
                     isLandscape = isLandscape,
                     onCollapse = { viewModel.setNowPlayingExpanded(false) },
@@ -263,6 +277,8 @@ fun MusicApp(
                         }
                     },
                     onOpenEqualizer = { viewModel.setEqualizerOpen(true) },
+                    onOpenAudioControls = { viewModel.setAudioControlsOpen(true) },
+                    onAddToPlaylist = { track -> viewModel.openPlaylistPicker(track) },
                     onDownloadTrack = onDownloadTrack
                 )
             }
@@ -274,6 +290,28 @@ fun MusicApp(
                     onToggleEnabled = { viewModel.setEqualizerEnabled(it) },
                     onSelectPreset = { viewModel.selectEqualizerPreset(it) },
                     onBandLevelChange = { band, level -> viewModel.setEqualizerBandLevel(band, level) }
+                )
+            }
+
+            if (isAudioControlsOpen) {
+                AudioControlsSheet(
+                    playerState = playerState,
+                    sleepTimerRemainingSec = sleepTimerRemainingSec,
+                    onDismiss = { viewModel.setAudioControlsOpen(false) },
+                    onUpdatePlaybackParams = { speed, pitch, skipSilence ->
+                        viewModel.setPlaybackParameters(speed, pitch, skipSilence)
+                    },
+                    onSetSleepTimerMinutes = { minutes -> viewModel.setSleepTimerMinutes(minutes) }
+                )
+            }
+
+            playlistPickerTrack?.let { track ->
+                AddToPlaylistSheet(
+                    track = track,
+                    playlists = homeState.localPlaylists,
+                    onDismiss = { viewModel.closePlaylistPicker() },
+                    onSelectPlaylist = { playlistId, item -> viewModel.addTrackToPlaylist(playlistId, item) },
+                    onCreatePlaylist = { name, item -> viewModel.createPlaylistAndAddTrack(name, item) }
                 )
             }
 

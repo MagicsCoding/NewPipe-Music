@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
@@ -39,6 +40,7 @@ import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -56,7 +58,9 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
+import org.schabi.newpipe.music.model.LyricsUiState
 import org.schabi.newpipe.music.model.MusicTrack
 import org.schabi.newpipe.music.model.PlaybackMode
 import org.schabi.newpipe.music.model.PlayerUiState
@@ -77,6 +81,8 @@ import org.schabi.newpipe.music.ui.theme.TextSecondary
 fun NowPlayingSheet(
     playerState: PlayerUiState,
     relatedTracks: List<MusicTrack>,
+    lyricsState: LyricsUiState,
+    sleepTimerRemainingSec: Int?,
     accentColor: Color,
     isLandscape: Boolean,
     onCollapse: () -> Unit,
@@ -91,6 +97,8 @@ fun NowPlayingSheet(
     onPlayRelatedTrack: (MusicTrack) -> Unit,
     onOpenArtist: (MusicTrack) -> Unit,
     onOpenEqualizer: () -> Unit,
+    onOpenAudioControls: () -> Unit,
+    onAddToPlaylist: (MusicTrack) -> Unit,
     onDownloadTrack: (MusicTrack) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -141,6 +149,8 @@ fun NowPlayingSheet(
                 track = track,
                 playerState = playerState,
                 relatedTracks = relatedTracks,
+                lyricsState = lyricsState,
+                sleepTimerRemainingSec = sleepTimerRemainingSec,
                 accentColor = accentColor,
                 artScale = artScale,
                 selectedTab = selectedBottomTab,
@@ -157,6 +167,8 @@ fun NowPlayingSheet(
                 onPlayRelatedTrack = onPlayRelatedTrack,
                 onOpenArtist = onOpenArtist,
                 onOpenEqualizer = onOpenEqualizer,
+                onOpenAudioControls = onOpenAudioControls,
+                onAddToPlaylist = onAddToPlaylist,
                 onDownloadTrack = onDownloadTrack
             )
         } else {
@@ -164,6 +176,8 @@ fun NowPlayingSheet(
                 track = track,
                 playerState = playerState,
                 relatedTracks = relatedTracks,
+                lyricsState = lyricsState,
+                sleepTimerRemainingSec = sleepTimerRemainingSec,
                 accentColor = accentColor,
                 artScale = artScale,
                 selectedBottomTab = selectedBottomTab,
@@ -188,6 +202,8 @@ fun NowPlayingSheet(
                 onPlayRelatedTrack = onPlayRelatedTrack,
                 onOpenArtist = onOpenArtist,
                 onOpenEqualizer = onOpenEqualizer,
+                onOpenAudioControls = onOpenAudioControls,
+                onAddToPlaylist = onAddToPlaylist,
                 onDownloadTrack = onDownloadTrack
             )
         }
@@ -199,6 +215,8 @@ private fun LandscapeNowPlayingContent(
     track: MusicTrack,
     playerState: PlayerUiState,
     relatedTracks: List<MusicTrack>,
+    lyricsState: LyricsUiState,
+    sleepTimerRemainingSec: Int?,
     accentColor: Color,
     artScale: Float,
     selectedTab: Int,
@@ -215,6 +233,8 @@ private fun LandscapeNowPlayingContent(
     onPlayRelatedTrack: (MusicTrack) -> Unit,
     onOpenArtist: (MusicTrack) -> Unit,
     onOpenEqualizer: () -> Unit,
+    onOpenAudioControls: () -> Unit,
+    onAddToPlaylist: (MusicTrack) -> Unit,
     onDownloadTrack: (MusicTrack) -> Unit
 ) {
     Row(
@@ -299,8 +319,12 @@ private fun LandscapeNowPlayingContent(
             TrackMetaAndScrubber(
                 track = track,
                 playerState = playerState,
+                sleepTimerRemainingSec = sleepTimerRemainingSec,
+                accentColor = accentColor,
                 onSeekTo = onSeekTo,
                 onOpenArtist = onOpenArtist,
+                onOpenAudioControls = onOpenAudioControls,
+                onAddToPlaylist = onAddToPlaylist,
                 onDownloadTrack = onDownloadTrack
             )
 
@@ -336,14 +360,19 @@ private fun LandscapeNowPlayingContent(
                         Tab(
                             selected = selectedTab == 1,
                             onClick = { onSelectTab(1) },
+                            text = { Text("LYRICS", fontWeight = FontWeight.SemiBold) }
+                        )
+                        Tab(
+                            selected = selectedTab == 2,
+                            onClick = { onSelectTab(2) },
                             text = { Text("RELATED", fontWeight = FontWeight.SemiBold) }
                         )
                     }
-                    LazyColumn(
-                        modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(vertical = 6.dp)
-                    ) {
-                        if (selectedTab == 0) {
+                    when (selectedTab) {
+                        0 -> LazyColumn(
+                            modifier = Modifier.fillMaxSize(),
+                            contentPadding = PaddingValues(vertical = 6.dp)
+                        ) {
                             itemsIndexed(playerState.queue) { index, qTrack ->
                                 TrackRow(
                                     track = qTrack,
@@ -351,7 +380,20 @@ private fun LandscapeNowPlayingContent(
                                     onClick = { onSelectQueueIndex(index) }
                                 )
                             }
-                        } else {
+                        }
+
+                        1 -> SyncedLyricsPanel(
+                            lyricsState = lyricsState,
+                            positionMs = playerState.positionMs,
+                            accentColor = accentColor,
+                            onSeekTo = onSeekTo,
+                            modifier = Modifier.fillMaxSize()
+                        )
+
+                        else -> LazyColumn(
+                            modifier = Modifier.fillMaxSize(),
+                            contentPadding = PaddingValues(vertical = 6.dp)
+                        ) {
                             itemsIndexed(relatedTracks) { _, rTrack ->
                                 TrackRow(
                                     track = rTrack,
@@ -373,6 +415,8 @@ private fun PortraitNowPlayingContent(
     track: MusicTrack,
     playerState: PlayerUiState,
     relatedTracks: List<MusicTrack>,
+    lyricsState: LyricsUiState,
+    sleepTimerRemainingSec: Int?,
     accentColor: Color,
     artScale: Float,
     selectedBottomTab: Int,
@@ -390,6 +434,8 @@ private fun PortraitNowPlayingContent(
     onPlayRelatedTrack: (MusicTrack) -> Unit,
     onOpenArtist: (MusicTrack) -> Unit,
     onOpenEqualizer: () -> Unit,
+    onOpenAudioControls: () -> Unit,
+    onAddToPlaylist: (MusicTrack) -> Unit,
     onDownloadTrack: (MusicTrack) -> Unit
 ) {
     Column(
@@ -467,8 +513,12 @@ private fun PortraitNowPlayingContent(
                 TrackMetaAndScrubber(
                     track = track,
                     playerState = playerState,
+                    sleepTimerRemainingSec = sleepTimerRemainingSec,
+                    accentColor = accentColor,
                     onSeekTo = onSeekTo,
                     onOpenArtist = onOpenArtist,
+                    onOpenAudioControls = onOpenAudioControls,
+                    onAddToPlaylist = onAddToPlaylist,
                     onDownloadTrack = onDownloadTrack
                 )
 
@@ -504,18 +554,23 @@ private fun PortraitNowPlayingContent(
                     Tab(
                         selected = selectedBottomTab == 1,
                         onClick = { onSelectBottomTab(1) },
+                        text = { Text("LYRICS", fontWeight = FontWeight.SemiBold) }
+                    )
+                    Tab(
+                        selected = selectedBottomTab == 2,
+                        onClick = { onSelectBottomTab(2) },
                         text = { Text("RELATED", fontWeight = FontWeight.SemiBold) }
                     )
                 }
 
                 if (isQueueExpanded) {
-                    LazyColumn(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(420.dp),
-                        contentPadding = PaddingValues(vertical = 8.dp)
-                    ) {
-                        if (selectedBottomTab == 0) {
+                    when (selectedBottomTab) {
+                        0 -> LazyColumn(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(420.dp),
+                            contentPadding = PaddingValues(vertical = 8.dp)
+                        ) {
                             itemsIndexed(playerState.queue) { index, qTrack ->
                                 TrackRow(
                                     track = qTrack,
@@ -523,7 +578,24 @@ private fun PortraitNowPlayingContent(
                                     onClick = { onSelectQueueIndex(index) }
                                 )
                             }
-                        } else {
+                        }
+
+                        1 -> SyncedLyricsPanel(
+                            lyricsState = lyricsState,
+                            positionMs = playerState.positionMs,
+                            accentColor = accentColor,
+                            onSeekTo = onSeekTo,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(420.dp)
+                        )
+
+                        else -> LazyColumn(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(420.dp),
+                            contentPadding = PaddingValues(vertical = 8.dp)
+                        ) {
                             itemsIndexed(relatedTracks) { _, rTrack ->
                                 TrackRow(
                                     track = rTrack,
@@ -541,13 +613,96 @@ private fun PortraitNowPlayingContent(
 }
 
 @Composable
+private fun SyncedLyricsPanel(
+    lyricsState: LyricsUiState,
+    positionMs: Long,
+    accentColor: Color,
+    onSeekTo: (Long) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    if (lyricsState.isLoading) {
+        Box(modifier = modifier, contentAlignment = Alignment.Center) {
+            CircularProgressIndicator(color = accentColor)
+        }
+        return
+    }
+
+    if (lyricsState.lines.isEmpty()) {
+        Box(
+            modifier = modifier.padding(24.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = "No synced lyrics / captions available for this track.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = TextSecondary
+            )
+        }
+        return
+    }
+
+    val activeIndex = lyricsState.lines.indexOfLast { it.startMs <= positionMs }
+    val listState = rememberLazyListState()
+
+    LaunchedEffect(activeIndex) {
+        if (activeIndex >= 0) {
+            listState.animateScrollToItem((activeIndex - 2).coerceAtLeast(0))
+        }
+    }
+
+    LazyColumn(
+        state = listState,
+        modifier = modifier,
+        contentPadding = PaddingValues(horizontal = 22.dp, vertical = 18.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        if (!lyricsState.languageLabel.isNullOrBlank()) {
+            item {
+                Text(
+                    text = "Synced captions • ${lyricsState.languageLabel}",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = accentColor
+                )
+            }
+        }
+        itemsIndexed(
+            lyricsState.lines,
+            key = { index, line -> "lyric_${index}_${line.startMs}" }
+        ) { index, line ->
+            val isActive = index == activeIndex
+            Text(
+                text = line.text,
+                fontSize = if (isActive) 22.sp else 16.sp,
+                lineHeight = if (isActive) 28.sp else 22.sp,
+                fontWeight = if (isActive) FontWeight.ExtraBold else FontWeight.Medium,
+                color = if (isActive) TextPrimary else TextSecondary.copy(alpha = 0.55f),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(10.dp))
+                    .clickable { onSeekTo(line.startMs) }
+                    .padding(vertical = 4.dp)
+            )
+        }
+    }
+}
+
+@Composable
 private fun TrackMetaAndScrubber(
     track: MusicTrack,
     playerState: PlayerUiState,
+    sleepTimerRemainingSec: Int?,
+    accentColor: Color,
     onSeekTo: (Long) -> Unit,
     onOpenArtist: (MusicTrack) -> Unit,
+    onOpenAudioControls: () -> Unit,
+    onAddToPlaylist: (MusicTrack) -> Unit,
     onDownloadTrack: (MusicTrack) -> Unit
 ) {
+    val hasActiveFx = sleepTimerRemainingSec != null ||
+        playerState.playbackSpeed !in 0.98f..1.02f ||
+        playerState.playbackPitch !in 0.98f..1.02f ||
+        playerState.skipSilence
+
     Column(modifier = Modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -573,12 +728,28 @@ private fun TrackMetaAndScrubber(
                     }
                 )
             }
-            Spacer(modifier = Modifier.width(8.dp))
-            GlassIconButton(
-                icon = MusicIcons.Download,
-                contentDescription = "Download",
-                onClick = { onDownloadTrack(track) }
-            )
+            Spacer(modifier = Modifier.width(6.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                GlassIconButton(
+                    icon = MusicIcons.Timer,
+                    contentDescription = "Audio FX and Sleep Timer",
+                    onClick = onOpenAudioControls,
+                    size = 38.dp,
+                    tint = if (hasActiveFx) accentColor else TextPrimary
+                )
+                GlassIconButton(
+                    icon = MusicIcons.PlaylistAdd,
+                    contentDescription = "Add to playlist",
+                    onClick = { onAddToPlaylist(track) },
+                    size = 38.dp
+                )
+                GlassIconButton(
+                    icon = MusicIcons.Download,
+                    contentDescription = "Download",
+                    onClick = { onDownloadTrack(track) },
+                    size = 38.dp
+                )
+            }
         }
 
         Spacer(modifier = Modifier.height(10.dp))

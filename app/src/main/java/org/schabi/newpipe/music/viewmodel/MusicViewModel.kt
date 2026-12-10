@@ -18,9 +18,11 @@ import org.schabi.newpipe.music.data.MusicRepository
 import org.schabi.newpipe.music.data.SearchResults
 import org.schabi.newpipe.music.model.ArtistDetailData
 import org.schabi.newpipe.music.model.EqualizerUiState
+import org.schabi.newpipe.music.model.LyricsUiState
 import org.schabi.newpipe.music.model.MoodGenreChip
 import org.schabi.newpipe.music.model.MusicArtist
 import org.schabi.newpipe.music.model.MusicCollection
+import org.schabi.newpipe.music.model.MusicServiceSource
 import org.schabi.newpipe.music.model.MusicTab
 import org.schabi.newpipe.music.model.MusicTrack
 import org.schabi.newpipe.music.model.PlaybackMode
@@ -67,6 +69,9 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
     private val _selectedTab = MutableStateFlow(MusicTab.DISCOVER)
     val selectedTab: StateFlow<MusicTab> = _selectedTab.asStateFlow()
 
+    private val _selectedService = MutableStateFlow(MusicServiceSource.YOUTUBE)
+    val selectedService: StateFlow<MusicServiceSource> = _selectedService.asStateFlow()
+
     private val _homeState = MutableStateFlow(
         MusicHomeUiState(moods = repository.getMoodAndGenreChips())
     )
@@ -84,14 +89,26 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
     private val _relatedTracks = MutableStateFlow<List<MusicTrack>>(emptyList())
     val relatedTracks: StateFlow<List<MusicTrack>> = _relatedTracks.asStateFlow()
 
+    private val _lyricsState = MutableStateFlow(LyricsUiState())
+    val lyricsState: StateFlow<LyricsUiState> = _lyricsState.asStateFlow()
+
     private val _isNowPlayingExpanded = MutableStateFlow(false)
     val isNowPlayingExpanded: StateFlow<Boolean> = _isNowPlayingExpanded.asStateFlow()
 
     private val _isEqualizerOpen = MutableStateFlow(false)
     val isEqualizerOpen: StateFlow<Boolean> = _isEqualizerOpen.asStateFlow()
 
+    private val _isAudioControlsOpen = MutableStateFlow(false)
+    val isAudioControlsOpen: StateFlow<Boolean> = _isAudioControlsOpen.asStateFlow()
+
     private val _isSettingsOpen = MutableStateFlow(false)
     val isSettingsOpen: StateFlow<Boolean> = _isSettingsOpen.asStateFlow()
+
+    private val _playlistPickerTrack = MutableStateFlow<MusicTrack?>(null)
+    val playlistPickerTrack: StateFlow<MusicTrack?> = _playlistPickerTrack.asStateFlow()
+
+    private val _sleepTimerRemainingSec = MutableStateFlow<Int?>(null)
+    val sleepTimerRemainingSec: StateFlow<Int?> = _sleepTimerRemainingSec.asStateFlow()
 
     val playerState: StateFlow<PlayerUiState> = playerBridge.playerState
     val equalizerState: StateFlow<EqualizerUiState> = playerBridge.equalizerState
@@ -99,6 +116,8 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
     private var suggestionJob: Job? = null
     private var searchJob: Job? = null
     private var relatedJob: Job? = null
+    private var lyricsJob: Job? = null
+    private var sleepTimerJob: Job? = null
 
     init {
         refreshAll()
@@ -109,8 +128,10 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
                 .collect { track ->
                     if (track != null) {
                         loadRelatedRadio(track)
+                        loadLyrics(track)
                     } else {
                         _relatedTracks.value = emptyList()
+                        _lyricsState.value = LyricsUiState()
                     }
                 }
         }
@@ -128,14 +149,32 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
         _selectedTab.value = tab
     }
 
+    fun selectService(source: MusicServiceSource) {
+        if (_selectedService.value == source) return
+        _selectedService.value = source
+        refreshTrendingForService(source.serviceId)
+        if (_searchState.value.isOpen && _searchState.value.query.isNotBlank()) {
+            executeSearch()
+        }
+    }
+
+    private fun refreshTrendingForService(serviceId: Int) {
+        viewModelScope.launch {
+            _homeState.update { it.copy(isLoading = true) }
+            val trending = repository.getTrendingMusic(serviceId)
+            _homeState.update { it.copy(isLoading = false, trendingMusic = trending) }
+        }
+    }
+
     fun refreshAll() {
+        val serviceId = _selectedService.value.serviceId
         viewModelScope.launch {
             _homeState.update { it.copy(isLoading = true, errorMessage = null) }
             coroutineScope {
                 val listenAgainDeferred = async { repository.getLocalListenAgain() }
                 val playlistsDeferred = async { repository.getLocalPlaylists() }
                 val artistsDeferred = async { repository.getSubscribedArtists() }
-                val trendingDeferred = async { repository.getTrendingMusic() }
+                val trendingDeferred = async { repository.getTrendingMusic(serviceId) }
 
                 _homeState.update {
                     it.copy(
@@ -180,10 +219,12 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
             return
         }
 
+        val serviceId = _selectedService.value.serviceId
+
         // Stage 1: Fast cascading autocomplete suggestions
         suggestionJob = viewModelScope.launch {
             delay(160L)
-            val suggestions = repository.getSearchSuggestions(query)
+            val suggestions = repository.getSearchSuggestions(query, serviceId)
             _searchState.update { it.copy(suggestions = suggestions) }
         }
 
@@ -191,7 +232,7 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
         searchJob = viewModelScope.launch {
             delay(420L)
             _searchState.update { it.copy(isLoading = true) }
-            val results = repository.searchMusic(query, _searchState.value.filter)
+            val results = repository.searchMusic(query, _searchState.value.filter, serviceId)
             _searchState.update { it.copy(isLoading = false, results = results) }
         }
     }
@@ -209,12 +250,13 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
         if (explicitQuery != null) {
             _searchState.update { it.copy(query = explicitQuery, isOpen = true) }
         }
+        val serviceId = _selectedService.value.serviceId
         suggestionJob?.cancel()
         searchJob?.cancel()
         searchJob = viewModelScope.launch {
             _searchState.update { it.copy(isLoading = true, suggestions = emptyList()) }
-            repository.saveSearchQuery(query)
-            val results = repository.searchMusic(query, _searchState.value.filter)
+            repository.saveSearchQuery(query, serviceId)
+            val results = repository.searchMusic(query, _searchState.value.filter, serviceId)
             val recent = repository.getRecentSearchQueries()
             _searchState.update {
                 it.copy(
@@ -283,6 +325,50 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
         _artistDetail.value = MusicArtistDetailState()
     }
 
+    fun toggleArtistSubscription() {
+        val currentDetail = _artistDetail.value.detail ?: return
+        viewModelScope.launch {
+            val newStatus = repository.toggleArtistSubscription(
+                artist = currentDetail.artist,
+                description = currentDetail.description,
+                currentlySubscribed = currentDetail.isSubscribed
+            )
+            _artistDetail.update { state ->
+                state.copy(detail = state.detail?.copy(isSubscribed = newStatus))
+            }
+            val updatedArtists = repository.getSubscribedArtists()
+            _homeState.update { it.copy(subscribedArtists = updatedArtists) }
+        }
+    }
+
+    fun openPlaylistPicker(track: MusicTrack) {
+        _playlistPickerTrack.value = track
+    }
+
+    fun closePlaylistPicker() {
+        _playlistPickerTrack.value = null
+    }
+
+    fun addTrackToPlaylist(playlistId: Long, track: MusicTrack) {
+        viewModelScope.launch {
+            if (repository.addTrackToPlaylist(playlistId, track)) {
+                val updated = repository.getLocalPlaylists()
+                _homeState.update { it.copy(localPlaylists = updated) }
+            }
+            _playlistPickerTrack.value = null
+        }
+    }
+
+    fun createPlaylistAndAddTrack(name: String, track: MusicTrack) {
+        viewModelScope.launch {
+            if (repository.createPlaylistWithTrack(name, track)) {
+                val updated = repository.getLocalPlaylists()
+                _homeState.update { it.copy(localPlaylists = updated) }
+            }
+            _playlistPickerTrack.value = null
+        }
+    }
+
     fun playShuffled(tracks: List<MusicTrack>) {
         if (tracks.isEmpty()) return
         val shuffled = tracks.shuffled()
@@ -291,6 +377,28 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
 
     fun setSettingsOpen(open: Boolean) {
         _isSettingsOpen.value = open
+    }
+
+    fun setAudioControlsOpen(open: Boolean) {
+        _isAudioControlsOpen.value = open
+    }
+
+    fun setSleepTimerMinutes(minutes: Int) {
+        sleepTimerJob?.cancel()
+        if (minutes <= 0) {
+            _sleepTimerRemainingSec.value = null
+            return
+        }
+        sleepTimerJob = viewModelScope.launch {
+            var remaining = minutes * 60
+            while (remaining > 0) {
+                _sleepTimerRemainingSec.value = remaining
+                delay(1000L)
+                remaining--
+            }
+            _sleepTimerRemainingSec.value = null
+            playerBridge.pause()
+        }
     }
 
     fun clearListeningHistory() {
@@ -309,12 +417,26 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
             playerBridge.playSingleTrack(track)
         }
         loadRelatedRadio(track)
+        loadLyrics(track)
     }
 
     private fun loadRelatedRadio(track: MusicTrack) {
         relatedJob?.cancel()
         relatedJob = viewModelScope.launch {
             _relatedTracks.value = repository.getRelatedRadioTracks(track.url, track.serviceId)
+        }
+    }
+
+    private fun loadLyrics(track: MusicTrack) {
+        lyricsJob?.cancel()
+        lyricsJob = viewModelScope.launch {
+            _lyricsState.value = LyricsUiState(isLoading = true)
+            val (lang, lines) = repository.getSyncedLyrics(track.url, track.serviceId)
+            _lyricsState.value = LyricsUiState(
+                isLoading = false,
+                lines = lines,
+                languageLabel = lang
+            )
         }
     }
 
@@ -334,6 +456,7 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
     fun cycleRepeatMode() = playerBridge.cycleRepeatMode()
     fun skipToQueueIndex(index: Int) = playerBridge.skipToQueueIndex(index)
     fun setPlaybackMode(mode: PlaybackMode) = playerBridge.setPlaybackMode(mode)
+    fun setPlaybackParameters(speed: Float, pitch: Float, skipSilence: Boolean) = playerBridge.setPlaybackParameters(speed, pitch, skipSilence)
 
     fun setEqualizerEnabled(enabled: Boolean) = playerBridge.setEqualizerEnabled(enabled)
     fun selectEqualizerPreset(index: Short) = playerBridge.selectEqualizerPreset(index)
@@ -341,6 +464,7 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
 
     override fun onCleared() {
         super.onCleared()
+        sleepTimerJob?.cancel()
         playerBridge.unbind()
         playerBridge.releaseEqualizer()
     }

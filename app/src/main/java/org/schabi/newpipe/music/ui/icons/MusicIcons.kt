@@ -558,4 +558,78 @@ object MusicIcons {
             }
         }
     }
+
+    val PlaylistAdd: ImageVector by lazy {
+        icon("PlaylistAdd") {
+            fillPath {
+                moveTo(14f, 10f)
+                horizontalLineTo(3f)
+                verticalLineTo(12f)
+                horizontalLineTo(14f)
+                verticalLineTo(10f)
+                close()
+                moveTo(14f, 6f)
+                horizontalLineTo(3f)
+                verticalLineTo(8f)
+                horizontalLineTo(14f)
+                verticalLineTo(6f)
+                close()
+                moveTo(18f, 14f)
+                verticalLineTo(10f)
+                horizontalLineTo(16f)
+                verticalLineTo(14f)
+                horizontalLineTo(12f)
+                verticalLineTo(16f)
+                horizontalLineTo(16f)
+                verticalLineTo(20f)
+                horizontalLineTo(18f)
+                verticalLineTo(16f)
+                horizontalLineTo(22f)
+                verticalLineTo(14f)
+                horizontalLineTo(18f)
+                close()
+                moveTo(3f, 16f)
+                horizontalLineTo(10f)
+                verticalLineTo(14f)
+                horizontalLineTo(3f)
+                verticalLineTo(16f)
+                close()
+            }
+        }
+    }
+
+    val Timer: ImageVector by lazy {
+        icon("Timer") {
+            fillPath {
+                moveTo(15f, 1f)
+                horizontalLineTo(9f)
+                verticalLineTo(3f)
+                horizontalLineTo(15f)
+                verticalLineTo(1f)
+                close()
+                moveTo(11f, 14f)
+                horizontalLineTo(13f)
+                verticalLineTo(8f)
+                horizontalLineTo(11f)
+                verticalLineTo(14f)
+                close()
+                moveTo(19.03f, 7.39f)
+                lineTo(20.45f, 5.97f)
+                curveTo(20.02f, 5.46f, 19.55f, 4.98f, 19.04f, 4.56f)
+                lineTo(17.62f, 5.98f)
+                curveTo(16.07f, 4.74f, 14.12f, 4f, 12f, 4f)
+                curveTo(7.03f, 4f, 3f, 8.03f, 3f, 13f)
+                curveTo(3f, 17.97f, 7.02f, 22f, 12f, 22f)
+                curveTo(16.98f, 22f, 21f, 17.97f, 21f, 13f)
+                curveTo(21f, 10.88f, 20.26f, 8.93f, 19.03f, 7.39f)
+                close()
+                moveTo(12f, 20f)
+                curveTo(8.13f, 20f, 5f, 16.87f, 5f, 13f)
+                curveTo(5f, 9.13f, 8.13f, 6f, 12f, 6f)
+                curveTo(15.87f, 6f, 19f, 9.13f, 19f, 13f)
+                curveTo(19f, 16.87f, 15.87f, 20f, 12f, 20f)
+                close()
+            }
+        }
+    }
 }

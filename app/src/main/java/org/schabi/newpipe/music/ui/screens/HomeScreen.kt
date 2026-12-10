@@ -37,6 +37,7 @@ import java.util.Calendar
 import org.schabi.newpipe.music.model.MoodGenreChip
 import org.schabi.newpipe.music.model.MusicBrand
 import org.schabi.newpipe.music.model.MusicCollection
+import org.schabi.newpipe.music.model.MusicServiceSource
 import org.schabi.newpipe.music.model.MusicTrack
 import org.schabi.newpipe.music.ui.components.CollectionCard
 import org.schabi.newpipe.music.ui.components.FeaturedTrackHeroCard
@@ -55,10 +56,12 @@ import org.schabi.newpipe.music.viewmodel.MusicHomeUiState
 @Composable
 fun DiscoverScreen(
     homeState: MusicHomeUiState,
+    selectedService: MusicServiceSource,
     activeTrackUrl: String?,
     accentColor: Color,
     isLandscape: Boolean,
     bottomContentPadding: Dp,
+    onSelectService: (MusicServiceSource) -> Unit,
     onTrackClick: (MusicTrack, List<MusicTrack>) -> Unit,
     onCollectionClick: (MusicCollection) -> Unit,
     onMoodClick: (MoodGenreChip) -> Unit,
@@ -131,6 +134,37 @@ fun DiscoverScreen(
                     }
                 }
             }
+        }
+
+        // Multi-Service Source Switcher (YouTube / SoundCloud / Bandcamp)
+        item {
+            LazyRow(
+                contentPadding = PaddingValues(horizontal = 20.dp, vertical = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                items(MusicServiceSource.entries) { service ->
+                    val isSelected = selectedService == service
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(18.dp))
+                            .background(if (isSelected) MaterialTheme.colorScheme.primary else GlassFill)
+                            .border(
+                                1.dp,
+                                if (isSelected) Color.Transparent else GlassBorderSubtle,
+                                RoundedCornerShape(18.dp)
+                            )
+                            .clickable { onSelectService(service) }
+                            .padding(horizontal = 14.dp, vertical = 7.dp)
+                    ) {
+                        Text(
+                            text = service.label,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = TextPrimary
+                        )
+                    }
+                }
+            }
+            Spacer(modifier = Modifier.height(6.dp))
         }
 
         // Featured Hero + Listen Again (side-by-side in Landscape, stacked in Portrait)

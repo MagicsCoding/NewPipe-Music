@@ -93,7 +93,10 @@ class MusicPlayerBridge(private val context: Context) {
                     isBuffering = isBuffering,
                     repeatMode = repeatMode,
                     isShuffled = shuffled,
-                    playbackMode = mode
+                    playbackMode = mode,
+                    playbackSpeed = parameters?.speed ?: activePlayer?.playbackSpeed ?: it.playbackSpeed,
+                    playbackPitch = parameters?.pitch ?: activePlayer?.playbackPitch ?: it.playbackPitch,
+                    skipSilence = activePlayer?.playbackSkipSilence ?: it.skipSilence
                 )
             }
             activePlayer?.exoPlayer?.audioSessionId?.let { sessionId ->
@@ -198,6 +201,21 @@ class MusicPlayerBridge(private val context: Context) {
         activePlayer?.playPause()
     }
 
+    fun pause() {
+        activePlayer?.pause()
+    }
+
+    fun setPlaybackParameters(speed: Float, pitch: Float, skipSilence: Boolean) {
+        activePlayer?.setPlaybackParameters(speed, pitch, skipSilence)
+        _playerState.update {
+            it.copy(
+                playbackSpeed = speed,
+                playbackPitch = pitch,
+                skipSilence = skipSilence
+            )
+        }
+    }
+
     fun skipNext() {
         activePlayer?.playNext()
     }
@@ -275,7 +293,10 @@ class MusicPlayerBridge(private val context: Context) {
                 queue = queue?.streams?.map { item -> item.toMusicTrack() } ?: emptyList(),
                 queueIndex = queue?.index ?: 0,
                 playbackMode = if (player.playerType == PlayerType.MAIN) PlaybackMode.VIDEO else PlaybackMode.SONG,
-                audioSessionId = player.exoPlayer?.audioSessionId ?: 0
+                audioSessionId = player.exoPlayer?.audioSessionId ?: 0,
+                playbackSpeed = player.playbackSpeed,
+                playbackPitch = player.playbackPitch,
+                skipSilence = player.playbackSkipSilence
             )
         }
     }

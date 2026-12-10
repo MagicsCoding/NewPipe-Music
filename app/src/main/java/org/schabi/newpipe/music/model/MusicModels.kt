@@ -1,9 +1,16 @@
 package org.schabi.newpipe.music.model
 
+import org.schabi.newpipe.extractor.ServiceList
 import org.schabi.newpipe.extractor.stream.StreamInfoItem
 
 object MusicBrand {
     const val APP_NAME = "NewPipe Music"
+}
+
+enum class MusicServiceSource(val label: String, val serviceId: Int) {
+    YOUTUBE("YouTube", ServiceList.YouTube.serviceId),
+    SOUNDCLOUD("SoundCloud", ServiceList.SoundCloud.serviceId),
+    BANDCAMP("Bandcamp", ServiceList.Bandcamp.serviceId)
 }
 
 enum class MusicTab(val label: String) {
@@ -69,7 +76,19 @@ data class ArtistDetailData(
     val artist: MusicArtist,
     val bannerUrl: String? = null,
     val description: String = "",
-    val tracks: List<MusicTrack> = emptyList()
+    val tracks: List<MusicTrack> = emptyList(),
+    val isSubscribed: Boolean = false
+)
+
+data class LyricLine(
+    val startMs: Long,
+    val text: String
+)
+
+data class LyricsUiState(
+    val isLoading: Boolean = false,
+    val lines: List<LyricLine> = emptyList(),
+    val languageLabel: String? = null
 )
 
 data class MoodGenreChip(
@@ -107,5 +126,8 @@ data class PlayerUiState(
     val playbackMode: PlaybackMode = PlaybackMode.SONG,
     val queue: List<MusicTrack> = emptyList(),
     val queueIndex: Int = 0,
-    val audioSessionId: Int = 0
+    val audioSessionId: Int = 0,
+    val playbackSpeed: Float = 1.0f,
+    val playbackPitch: Float = 1.0f,
+    val skipSilence: Boolean = false
 )

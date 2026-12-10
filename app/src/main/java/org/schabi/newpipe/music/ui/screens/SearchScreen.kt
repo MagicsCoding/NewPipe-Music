@@ -50,6 +50,7 @@ import coil3.compose.AsyncImage
 import org.schabi.newpipe.music.model.MoodGenreChip
 import org.schabi.newpipe.music.model.MusicArtist
 import org.schabi.newpipe.music.model.MusicCollection
+import org.schabi.newpipe.music.model.MusicServiceSource
 import org.schabi.newpipe.music.model.MusicTrack
 import org.schabi.newpipe.music.model.SearchFilter
 import org.schabi.newpipe.music.ui.components.FeaturedTrackHeroCard
@@ -69,10 +70,12 @@ import org.schabi.newpipe.music.viewmodel.MusicSearchUiState
 @Composable
 fun SearchScreen(
     searchState: MusicSearchUiState,
+    selectedService: MusicServiceSource,
     moods: List<MoodGenreChip>,
     activeTrackUrl: String?,
     accentColor: Color,
     isLandscape: Boolean,
+    onSelectService: (MusicServiceSource) -> Unit,
     onQueryChange: (String) -> Unit,
     onSearchSubmit: () -> Unit,
     onSuggestionClick: (String) -> Unit,
@@ -171,30 +174,53 @@ fun SearchScreen(
             }
         }
 
-        // Filter Chips
+        // Source Switcher + Filter Chips
         LazyRow(
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            items(SearchFilter.entries.filter { it != SearchFilter.ALL }) { filter ->
-                val selected = searchState.filter == filter
+            items(MusicServiceSource.entries) { service ->
+                val selected = selectedService == service
                 Box(
                     modifier = Modifier
                         .clip(RoundedCornerShape(20.dp))
-                        .background(if (selected) MaterialTheme.colorScheme.primary else GlassFill)
+                        .background(if (selected) accentColor.copy(alpha = 0.35f) else GlassFill)
                         .border(
                             1.dp,
-                            if (selected) Color.Transparent else GlassBorderSubtle,
+                            if (selected) accentColor else GlassBorderSubtle,
                             RoundedCornerShape(20.dp)
                         )
-                        .clickable { onFilterSelect(filter) }
-                        .padding(horizontal = 14.dp, vertical = 8.dp)
+                        .clickable { onSelectService(service) }
+                        .padding(horizontal = 12.dp, vertical = 8.dp)
                 ) {
                     Text(
-                        text = filter.label,
+                        text = service.label,
                         style = MaterialTheme.typography.labelMedium,
                         color = TextPrimary
                     )
+                }
+            }
+            if (selectedService == MusicServiceSource.YOUTUBE) {
+                items(SearchFilter.entries.filter { it != SearchFilter.ALL }) { filter ->
+                    val selected = searchState.filter == filter
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(20.dp))
+                            .background(if (selected) MaterialTheme.colorScheme.primary else GlassFill)
+                            .border(
+                                1.dp,
+                                if (selected) Color.Transparent else GlassBorderSubtle,
+                                RoundedCornerShape(20.dp)
+                            )
+                            .clickable { onFilterSelect(filter) }
+                            .padding(horizontal = 14.dp, vertical = 8.dp)
+                    ) {
+                        Text(
+                            text = filter.label,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = TextPrimary
+                        )
+                    }
                 }
             }
         }
