@@ -1,30 +1,33 @@
 package org.schabi.newpipe.music.ui.theme
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import kotlin.math.abs
 
-val ObsidianBg = Color(0xFF07070C)
-val SurfaceDark = Color(0xFF10111A)
-val SurfaceElevated = Color(0xFF181A27)
-val SurfaceHighlight = Color(0xFF25283B)
+val ObsidianBg = Color(0xFF06070B)
+val SurfaceDark = Color(0xFF0E1019)
+val SurfaceElevated = Color(0xFF171926)
+val SurfaceHighlight = Color(0xFF23273A)
 
 val GlassFill = Color(0x14FFFFFF)
-val GlassFillStrong = Color(0x22FFFFFF)
-val GlassBorder = Color(0x24FFFFFF)
-val GlassBorderSubtle = Color(0x14FFFFFF)
-val GlassDockBg = Color(0xCC121420)
+val GlassFillStrong = Color(0x24FFFFFF)
+val GlassBorder = Color(0x26FFFFFF)
+val GlassBorderSubtle = Color(0x16FFFFFF)
+val GlassDockBg = Color(0xD810121E)
 
 val AccentRose = Color(0xFFFF375F)
 val AccentViolet = Color(0xFF8B5CF6)
-val TextPrimary = Color(0xFFF7F8FC)
-val TextSecondary = Color(0xFFA2A6BA)
+val TextPrimary = Color(0xFFF8F9FD)
+val TextSecondary = Color(0xFFA4A9BF)
 val TextMuted = Color(0xFF6E738A)
 val DividerDark = Color(0x1FFFFFFF)
 
@@ -87,15 +90,31 @@ private val MusicTypography = Typography(
 
 @Composable
 fun MusicTheme(
-    accentColor: Color = AccentRose,
+    palette: DynamicPalette = DynamicPalette(),
     content: @Composable () -> Unit
 ) {
+    val animatedPrimary by animateColorAsState(
+        targetValue = palette.primary,
+        animationSpec = tween(durationMillis = 750),
+        label = "themePrimary"
+    )
+    val animatedSecondary by animateColorAsState(
+        targetValue = palette.secondary,
+        animationSpec = tween(durationMillis = 750),
+        label = "themeSecondary"
+    )
+    val animatedBg by animateColorAsState(
+        targetValue = palette.deepBg,
+        animationSpec = tween(durationMillis = 750),
+        label = "themeBg"
+    )
+
     val colorScheme = darkColorScheme(
-        primary = accentColor,
+        primary = animatedPrimary,
         onPrimary = Color.White,
-        secondary = AccentViolet,
+        secondary = animatedSecondary,
         onSecondary = Color.White,
-        background = ObsidianBg,
+        background = animatedBg,
         onBackground = TextPrimary,
         surface = SurfaceDark,
         onSurface = TextPrimary,

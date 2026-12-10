@@ -1,16 +1,20 @@
 package org.schabi.newpipe.music.ui.components
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -37,7 +41,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -45,8 +51,10 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -64,7 +72,7 @@ import org.schabi.newpipe.music.model.MusicTrack
 import org.schabi.newpipe.music.model.PlaybackProgress
 import org.schabi.newpipe.music.model.PlayerUiState
 import org.schabi.newpipe.music.ui.icons.MusicIcons
-import org.schabi.newpipe.music.ui.theme.AccentViolet
+import org.schabi.newpipe.music.ui.theme.DynamicPalette
 import org.schabi.newpipe.music.ui.theme.GlassBorder
 import org.schabi.newpipe.music.ui.theme.GlassBorderSubtle
 import org.schabi.newpipe.music.ui.theme.GlassDockBg
@@ -203,42 +211,166 @@ fun DiscoverLoadingSkeleton(modifier: Modifier = Modifier) {
 }
 
 @Composable
-fun AmbientBackdrop(
-    accentColor: Color,
+fun DynamicAuroraCanvas(
+    palette: DynamicPalette,
+    isPlaying: Boolean,
     modifier: Modifier = Modifier
 ) {
-    val animatedAccent by animateColorAsState(
-        targetValue = accentColor,
-        animationSpec = tween(durationMillis = 650),
-        label = "ambientAccent"
+    val animatedPrimary by animateColorAsState(
+        targetValue = palette.primary,
+        animationSpec = tween(durationMillis = 800),
+        label = "auroraPrimary"
+    )
+    val animatedSecondary by animateColorAsState(
+        targetValue = palette.secondary,
+        animationSpec = tween(durationMillis = 800),
+        label = "auroraSecondary"
+    )
+    val animatedBg by animateColorAsState(
+        targetValue = palette.deepBg,
+        animationSpec = tween(durationMillis = 800),
+        label = "auroraBg"
     )
 
-    Box(
-        modifier = modifier
-            .fillMaxSize()
-            .background(ObsidianBg)
-            .background(
-                Brush.radialGradient(
-                    colors = listOf(
-                        animatedAccent.copy(alpha = 0.24f),
-                        animatedAccent.copy(alpha = 0.07f),
-                        Color.Transparent
-                    ),
-                    center = Offset(240f, 180f),
-                    radius = 950f
-                )
-            )
-            .background(
-                Brush.radialGradient(
-                    colors = listOf(
-                        AccentViolet.copy(alpha = 0.12f),
-                        Color.Transparent
-                    ),
-                    center = Offset(920f, 1100f),
-                    radius = 880f
-                )
-            )
+    val drift = rememberInfiniteTransition(label = "auroraDrift")
+    val phase by drift.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 9000, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "auroraPhase"
     )
+    val intensity by animateFloatAsState(
+        targetValue = if (isPlaying) 1f else 0.58f,
+        animationSpec = tween(durationMillis = 600),
+        label = "auroraIntensity"
+    )
+
+    Canvas(modifier = modifier.fillMaxSize()) {
+        drawRect(color = animatedBg)
+
+        val orb1Center = Offset(
+            x = size.width * (0.22f + 0.16f * phase),
+            y = size.height * (0.14f + 0.08f * (1f - phase))
+        )
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = listOf(
+                    animatedPrimary.copy(alpha = 0.34f * intensity),
+                    animatedPrimary.copy(alpha = 0.10f * intensity),
+                    Color.Transparent
+                ),
+                center = orb1Center,
+                radius = size.maxDimension * 0.62f
+            ),
+            radius = size.maxDimension * 0.62f,
+            center = orb1Center
+        )
+
+        val orb2Center = Offset(
+            x = size.width * (0.82f - 0.14f * phase),
+            y = size.height * (0.68f - 0.10f * phase)
+        )
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = listOf(
+                    animatedSecondary.copy(alpha = 0.24f * intensity),
+                    animatedSecondary.copy(alpha = 0.06f * intensity),
+                    Color.Transparent
+                ),
+                center = orb2Center,
+                radius = size.maxDimension * 0.55f
+            ),
+            radius = size.maxDimension * 0.55f,
+            center = orb2Center
+        )
+    }
+}
+
+@Composable
+fun AnimatedEqualizerBars(
+    isPlaying: Boolean,
+    color: Color,
+    modifier: Modifier = Modifier
+) {
+    val transition = rememberInfiniteTransition(label = "eqBars")
+    val bar1 by transition.animateFloat(
+        initialValue = 0.25f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 420, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "bar1"
+    )
+    val bar2 by transition.animateFloat(
+        initialValue = 0.95f,
+        targetValue = 0.2f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 540, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "bar2"
+    )
+    val bar3 by transition.animateFloat(
+        initialValue = 0.4f,
+        targetValue = 0.9f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 360, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "bar3"
+    )
+
+    Row(
+        modifier = modifier.height(16.dp),
+        horizontalArrangement = Arrangement.spacedBy(2.5.dp),
+        verticalAlignment = Alignment.Bottom
+    ) {
+        val heights = if (isPlaying) listOf(bar1, bar2, bar3) else listOf(0.35f, 0.55f, 0.35f)
+        heights.forEach { frac ->
+            Box(
+                modifier = Modifier
+                    .width(3.dp)
+                    .fillMaxHeight(frac)
+                    .clip(RoundedCornerShape(2.dp))
+                    .background(color)
+            )
+        }
+    }
+}
+
+@Composable
+fun InlineSearchPill(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(48.dp)
+            .clip(RoundedCornerShape(24.dp))
+            .background(GlassFill)
+            .border(1.dp, GlassBorder, RoundedCornerShape(24.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Icon(
+            imageVector = MusicIcons.Search,
+            contentDescription = "Search",
+            tint = TextSecondary,
+            modifier = Modifier.size(20.dp)
+        )
+        Text(
+            text = "Search songs, artists, moods...",
+            style = MaterialTheme.typography.bodyMedium,
+            color = TextSecondary
+        )
+    }
 }
 
 @Composable
@@ -526,29 +658,55 @@ fun CollectionCard(
 fun FloatingMiniPlayer(
     playerState: PlayerUiState,
     progressFlow: StateFlow<PlaybackProgress>,
-    accentColor: Color,
+    palette: DynamicPalette,
     onExpand: () -> Unit,
     onTogglePlayPause: () -> Unit,
     onSkipNext: () -> Unit,
+    onSkipPrevious: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val track = playerState.currentTrack ?: return
     val haptic = LocalHapticFeedback.current
-    val shape = RoundedCornerShape(20.dp)
+    val shape = RoundedCornerShape(22.dp)
+    var swipeOffsetX by remember { mutableFloatStateOf(0f) }
 
     Surface(
         color = Color.Transparent,
         shape = shape,
-        border = BorderStroke(1.dp, GlassBorder),
-        shadowElevation = 10.dp,
+        border = BorderStroke(1.dp, palette.primary.copy(alpha = 0.35f)),
+        shadowElevation = 12.dp,
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 14.dp)
+            .graphicsLayer { translationX = swipeOffsetX * 0.35f }
+            .pointerInput(track.url) {
+                detectHorizontalDragGestures(
+                    onDragEnd = {
+                        when {
+                            swipeOffsetX < -110f -> {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                onSkipNext()
+                            }
+
+                            swipeOffsetX > 110f -> {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                onSkipPrevious()
+                            }
+                        }
+                        swipeOffsetX = 0f
+                    },
+                    onDragCancel = { swipeOffsetX = 0f },
+                    onHorizontalDrag = { _, dragAmount ->
+                        swipeOffsetX = (swipeOffsetX + dragAmount).coerceIn(-220f, 220f)
+                    }
+                )
+            }
             .clip(shape)
             .background(
                 Brush.horizontalGradient(
                     colors = listOf(
-                        accentColor.copy(alpha = 0.34f),
+                        palette.primary.copy(alpha = 0.36f),
+                        palette.secondary.copy(alpha = 0.22f),
                         GlassDockBg
                     )
                 )
@@ -562,26 +720,40 @@ fun FloatingMiniPlayer(
                     .padding(horizontal = 12.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                SmoothArtwork(
-                    url = track.thumbnailUrl,
-                    contentDescription = track.title,
-                    sizePx = 160,
+                Box(
                     modifier = Modifier
                         .size(46.dp)
                         .clip(RoundedCornerShape(12.dp))
-                        .background(SurfaceHighlight)
-                )
+                        .background(SurfaceHighlight),
+                    contentAlignment = Alignment.Center
+                ) {
+                    SmoothArtwork(
+                        url = track.thumbnailUrl,
+                        contentDescription = track.title,
+                        sizePx = 160,
+                        modifier = Modifier.matchParentSize()
+                    )
+                }
 
                 Spacer(modifier = Modifier.width(12.dp))
 
                 Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = track.title,
-                        style = MaterialTheme.typography.titleMedium,
-                        color = TextPrimary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        AnimatedEqualizerBars(
+                            isPlaying = playerState.isPlaying,
+                            color = palette.primary
+                        )
+                        Text(
+                            text = track.title,
+                            style = MaterialTheme.typography.titleMedium,
+                            color = TextPrimary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                     Text(
                         text = track.artist.ifBlank { "Unknown Artist" },
                         style = MaterialTheme.typography.bodySmall,
@@ -619,7 +791,7 @@ fun FloatingMiniPlayer(
 
             MiniPlayerProgressBar(
                 progressFlow = progressFlow,
-                accentColor = accentColor
+                accentColor = palette.primary
             )
         }
     }

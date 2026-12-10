@@ -47,6 +47,7 @@ import org.schabi.newpipe.music.ui.components.DiscoverLoadingSkeleton
 import org.schabi.newpipe.music.ui.components.FeaturedTrackHeroCard
 import org.schabi.newpipe.music.ui.components.GlassContainer
 import org.schabi.newpipe.music.ui.components.GlassIconButton
+import org.schabi.newpipe.music.ui.components.InlineSearchPill
 import org.schabi.newpipe.music.ui.components.QuickPickCard
 import org.schabi.newpipe.music.ui.components.SectionHeader
 import org.schabi.newpipe.music.ui.components.TrackRow
@@ -67,6 +68,7 @@ fun DiscoverScreen(
     isLandscape: Boolean,
     bottomContentPadding: Dp,
     onRefresh: () -> Unit,
+    onOpenSearch: () -> Unit,
     onSelectService: (MusicServiceSource) -> Unit,
     onTrackClick: (MusicTrack, List<MusicTrack>) -> Unit,
     onCollectionClick: (MusicCollection) -> Unit,
@@ -147,10 +149,16 @@ fun DiscoverScreen(
                 }
             }
 
-            // Multi-Service Source Switcher (YouTube / SoundCloud / Bandcamp)
+            // Inline Search Pill + Multi-Service Source Switcher
             item {
+                if (!isLandscape) {
+                    InlineSearchPill(
+                        onClick = onOpenSearch,
+                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp)
+                    )
+                }
                 LazyRow(
-                    contentPadding = PaddingValues(horizontal = 20.dp, vertical = 4.dp),
+                    contentPadding = PaddingValues(horizontal = 20.dp, vertical = 6.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     items(MusicServiceSource.entries) { service ->

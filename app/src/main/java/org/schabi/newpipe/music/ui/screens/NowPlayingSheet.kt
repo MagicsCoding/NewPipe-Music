@@ -8,6 +8,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -70,11 +71,13 @@ import org.schabi.newpipe.music.model.MusicTrack
 import org.schabi.newpipe.music.model.PlaybackMode
 import org.schabi.newpipe.music.model.PlaybackProgress
 import org.schabi.newpipe.music.model.PlayerUiState
+import org.schabi.newpipe.music.ui.components.DynamicAuroraCanvas
 import org.schabi.newpipe.music.ui.components.GlassIconButton
 import org.schabi.newpipe.music.ui.components.SmoothArtwork
 import org.schabi.newpipe.music.ui.components.TrackRow
 import org.schabi.newpipe.music.ui.components.formatDurationMs
 import org.schabi.newpipe.music.ui.icons.MusicIcons
+import org.schabi.newpipe.music.ui.theme.DynamicPalette
 import org.schabi.newpipe.music.ui.theme.GlassBorder
 import org.schabi.newpipe.music.ui.theme.GlassDockBg
 import org.schabi.newpipe.music.ui.theme.GlassFill
@@ -91,7 +94,7 @@ fun NowPlayingSheet(
     relatedTracks: List<MusicTrack>,
     lyricsState: LyricsUiState,
     sleepTimerRemainingSec: Int?,
-    accentColor: Color,
+    palette: DynamicPalette,
     isLandscape: Boolean,
     onCollapse: () -> Unit,
     onTogglePlayPause: () -> Unit,
@@ -111,6 +114,7 @@ fun NowPlayingSheet(
     modifier: Modifier = Modifier
 ) {
     val track = playerState.currentTrack ?: return
+    val accentColor = palette.primary
     var selectedBottomTab by remember { mutableIntStateOf(0) }
     var isQueueExpanded by remember { mutableStateOf(false) }
     var dragOffsetY by remember { mutableFloatStateOf(0f) }
@@ -144,8 +148,12 @@ fun NowPlayingSheet(
                     )
                 }
             }
-            .background(ObsidianBg)
+            .background(palette.deepBg)
     ) {
+        DynamicAuroraCanvas(
+            palette = palette,
+            isPlaying = playerState.isPlaying
+        )
         if (!track.thumbnailUrl.isNullOrBlank() && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             SmoothArtwork(
                 url = track.thumbnailUrl,
@@ -153,6 +161,7 @@ fun NowPlayingSheet(
                 sizePx = 120,
                 modifier = Modifier
                     .fillMaxSize()
+                    .graphicsLayer { alpha = 0.28f }
                     .blur(48.dp)
             )
         }
@@ -162,9 +171,9 @@ fun NowPlayingSheet(
                 .background(
                     Brush.verticalGradient(
                         colors = listOf(
-                            accentColor.copy(alpha = 0.42f),
-                            ObsidianBg.copy(alpha = 0.80f),
-                            ObsidianBg.copy(alpha = 0.96f)
+                            Color.Transparent,
+                            palette.deepBg.copy(alpha = 0.62f),
+                            ObsidianBg.copy(alpha = 0.92f)
                         )
                     )
                 )
@@ -496,6 +505,8 @@ private fun PortraitNowPlayingContent(
         }
 
         if (!isQueueExpanded) {
+            var artSwipeX by remember(track.url) { mutableFloatStateOf(0f) }
+            val haptic = LocalHapticFeedback.current
             Column(
                 modifier = Modifier
                     .weight(1f)
@@ -510,16 +521,39 @@ private fun PortraitNowPlayingContent(
                         .graphicsLayer {
                             scaleX = artScale
                             scaleY = artScale
+                            translationX = artSwipeX * 0.4f
+                        }
+                        .pointerInput(track.url) {
+                            detectHorizontalDragGestures(
+                                onDragEnd = {
+                                    when {
+                                        artSwipeX < -120f -> {
+                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                            onSkipNext()
+                                        }
+
+                                        artSwipeX > 120f -> {
+                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                            onSkipPrevious()
+                                        }
+                                    }
+                                    artSwipeX = 0f
+                                },
+                                onDragCancel = { artSwipeX = 0f },
+                                onHorizontalDrag = { _, dragAmount ->
+                                    artSwipeX = (artSwipeX + dragAmount).coerceIn(-240f, 240f)
+                                }
+                            )
                         }
                         .shadow(
-                            elevation = 20.dp,
-                            shape = RoundedCornerShape(24.dp),
+                            elevation = 24.dp,
+                            shape = RoundedCornerShape(26.dp),
                             ambientColor = accentColor,
                             spotColor = accentColor
                         )
-                        .clip(RoundedCornerShape(24.dp))
+                        .clip(RoundedCornerShape(26.dp))
                         .background(SurfaceElevated)
-                        .border(1.dp, GlassBorder, RoundedCornerShape(24.dp)),
+                        .border(1.5.dp, accentColor.copy(alpha = 0.45f), RoundedCornerShape(26.dp)),
                     contentAlignment = Alignment.Center
                 ) {
                     SmoothArtwork(

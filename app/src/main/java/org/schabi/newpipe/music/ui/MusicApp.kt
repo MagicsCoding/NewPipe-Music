@@ -23,14 +23,17 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import org.schabi.newpipe.music.model.MusicTab
 import org.schabi.newpipe.music.model.MusicTrack
-import org.schabi.newpipe.music.ui.components.AmbientBackdrop
+import org.schabi.newpipe.music.ui.components.DynamicAuroraCanvas
 import org.schabi.newpipe.music.ui.components.FloatingMiniPlayer
 import org.schabi.newpipe.music.ui.components.FloatingNavDock
 import org.schabi.newpipe.music.ui.components.GlassNavRail
@@ -44,8 +47,9 @@ import org.schabi.newpipe.music.ui.screens.LibraryScreen
 import org.schabi.newpipe.music.ui.screens.NowPlayingSheet
 import org.schabi.newpipe.music.ui.screens.SearchScreen
 import org.schabi.newpipe.music.ui.screens.SettingsSheet
+import org.schabi.newpipe.music.ui.theme.DynamicPalette
+import org.schabi.newpipe.music.ui.theme.DynamicPaletteExtractor
 import org.schabi.newpipe.music.ui.theme.MusicTheme
-import org.schabi.newpipe.music.ui.theme.ambientAccentFor
 import org.schabi.newpipe.music.viewmodel.MusicViewModel
 
 @Composable
@@ -83,7 +87,18 @@ fun MusicApp(
     }
 
     val activeTrack = playerState.currentTrack
-    val dynamicAccent = ambientAccentFor(activeTrack?.title ?: activeTrack?.artist)
+    val context = LocalContext.current
+    var dynamicPalette by remember { mutableStateOf(DynamicPalette()) }
+
+    LaunchedEffect(activeTrack?.thumbnailUrl, activeTrack?.title) {
+        dynamicPalette = DynamicPaletteExtractor.extract(
+            context = context,
+            imageUrl = activeTrack?.thumbnailUrl,
+            fallbackSeed = activeTrack?.title ?: activeTrack?.artist
+        )
+    }
+
+    val dynamicAccent = dynamicPalette.primary
     val bottomOverlayPadding = when {
         isLandscape && activeTrack != null -> 104.dp
         isLandscape -> 28.dp
@@ -105,9 +120,12 @@ fun MusicApp(
         }
     }
 
-    MusicTheme(accentColor = dynamicAccent) {
+    MusicTheme(palette = dynamicPalette) {
         Box(modifier = Modifier.fillMaxSize()) {
-            AmbientBackdrop(accentColor = dynamicAccent)
+            DynamicAuroraCanvas(
+                palette = dynamicPalette,
+                isPlaying = playerState.isPlaying
+            )
 
             Row(modifier = Modifier.fillMaxSize()) {
                 if (isLandscape) {
@@ -145,6 +163,7 @@ fun MusicApp(
                                 isLandscape = isLandscape,
                                 bottomContentPadding = bottomOverlayPadding,
                                 onRefresh = { viewModel.refreshAll() },
+                                onOpenSearch = { viewModel.openSearch() },
                                 onSelectService = { viewModel.selectService(it) },
                                 onTrackClick = { track, list -> viewModel.playTrack(track, list) },
                                 onCollectionClick = { collection ->
@@ -260,10 +279,11 @@ fun MusicApp(
                             FloatingMiniPlayer(
                                 playerState = playerState,
                                 progressFlow = viewModel.playbackProgress,
-                                accentColor = dynamicAccent,
+                                palette = dynamicPalette,
                                 onExpand = { viewModel.setNowPlayingExpanded(true) },
                                 onTogglePlayPause = { viewModel.togglePlayPause() },
-                                onSkipNext = { viewModel.skipNext() }
+                                onSkipNext = { viewModel.skipNext() },
+                                onSkipPrevious = { viewModel.skipPrevious() }
                             )
                         }
                         if (!isLandscape && !searchState.isOpen) {
@@ -293,7 +313,7 @@ fun MusicApp(
                     relatedTracks = relatedTracks,
                     lyricsState = lyricsState,
                     sleepTimerRemainingSec = sleepTimerRemainingSec,
-                    accentColor = dynamicAccent,
+                    palette = dynamicPalette,
                     isLandscape = isLandscape,
                     onCollapse = { viewModel.setNowPlayingExpanded(false) },
                     onTogglePlayPause = { viewModel.togglePlayPause() },
