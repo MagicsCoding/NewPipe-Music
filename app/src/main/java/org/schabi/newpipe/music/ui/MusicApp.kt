@@ -1,5 +1,6 @@
 package org.schabi.newpipe.music.ui
 
+import android.content.res.Configuration
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -9,6 +10,7 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -17,16 +19,18 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.unit.dp
 import org.schabi.newpipe.music.model.MusicTab
 import org.schabi.newpipe.music.model.MusicTrack
 import org.schabi.newpipe.music.ui.components.AmbientBackdrop
 import org.schabi.newpipe.music.ui.components.FloatingMiniPlayer
 import org.schabi.newpipe.music.ui.components.FloatingNavDock
+import org.schabi.newpipe.music.ui.components.GlassNavRail
 import org.schabi.newpipe.music.ui.screens.ArtistScreen
+import org.schabi.newpipe.music.ui.screens.DiscoverScreen
 import org.schabi.newpipe.music.ui.screens.EqualizerSheet
 import org.schabi.newpipe.music.ui.screens.ExploreScreen
-import org.schabi.newpipe.music.ui.screens.HomeScreen
 import org.schabi.newpipe.music.ui.screens.LibraryScreen
 import org.schabi.newpipe.music.ui.screens.NowPlayingSheet
 import org.schabi.newpipe.music.ui.screens.SearchScreen
@@ -40,6 +44,10 @@ fun MusicApp(
     viewModel: MusicViewModel,
     onDownloadTrack: (MusicTrack) -> Unit
 ) {
+    val configuration = LocalConfiguration.current
+    val isLandscape = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE ||
+        configuration.screenWidthDp >= 640
+
     val selectedTab by viewModel.selectedTab.collectAsState()
     val homeState by viewModel.homeState.collectAsState()
     val searchState by viewModel.searchState.collectAsState()
@@ -53,7 +61,12 @@ fun MusicApp(
 
     val activeTrack = playerState.currentTrack
     val dynamicAccent = ambientAccentFor(activeTrack?.title ?: activeTrack?.artist)
-    val bottomOverlayPadding = if (activeTrack != null) 180.dp else 104.dp
+    val bottomOverlayPadding = when {
+        isLandscape && activeTrack != null -> 104.dp
+        isLandscape -> 28.dp
+        activeTrack != null -> 180.dp
+        else -> 104.dp
+    }
 
     BackHandler(
         enabled = isNowPlayingExpanded ||
@@ -73,112 +86,9 @@ fun MusicApp(
         Box(modifier = Modifier.fillMaxSize()) {
             AmbientBackdrop(accentColor = dynamicAccent)
 
-            val activeUrl = activeTrack?.url
-            when (selectedTab) {
-                MusicTab.HOME -> HomeScreen(
-                    homeState = homeState,
-                    activeTrackUrl = activeUrl,
-                    bottomContentPadding = bottomOverlayPadding,
-                    onTrackClick = { track, list -> viewModel.playTrack(track, list) },
-                    onCollectionClick = { collection ->
-                        viewModel.selectTab(MusicTab.LIBRARY)
-                        viewModel.openCollection(collection)
-                    },
-                    onMoodClick = { mood -> viewModel.openMood(mood) },
-                    onDownloadTrack = onDownloadTrack,
-                    onOpenEqualizer = { viewModel.setEqualizerOpen(true) },
-                    onOpenSettings = { viewModel.setSettingsOpen(true) }
-                )
-
-                MusicTab.EXPLORE -> ExploreScreen(
-                    homeState = homeState,
-                    activeTrackUrl = activeUrl,
-                    bottomContentPadding = bottomOverlayPadding,
-                    onMoodClick = { mood -> viewModel.openMood(mood) },
-                    onTrackClick = { track, list -> viewModel.playTrack(track, list) },
-                    onDownloadTrack = onDownloadTrack
-                )
-
-                MusicTab.LIBRARY -> LibraryScreen(
-                    homeState = homeState,
-                    collectionDetail = collectionDetail,
-                    activeTrackUrl = activeUrl,
-                    bottomContentPadding = bottomOverlayPadding,
-                    onTrackClick = { track, list -> viewModel.playTrack(track, list) },
-                    onPlayShuffled = { tracks -> viewModel.playShuffled(tracks) },
-                    onCollectionClick = { collection -> viewModel.openCollection(collection) },
-                    onCloseCollection = { viewModel.closeCollection() },
-                    onArtistClick = { artist -> viewModel.openArtist(artist) },
-                    onDownloadTrack = onDownloadTrack
-                )
-            }
-
-            AnimatedVisibility(
-                visible = searchState.isOpen,
-                enter = fadeIn(),
-                exit = fadeOut()
-            ) {
-                SearchScreen(
-                    searchState = searchState,
-                    activeTrackUrl = activeUrl,
-                    onQueryChange = { viewModel.updateSearchQuery(it) },
-                    onSearchSubmit = { viewModel.executeSearch() },
-                    onFilterSelect = { viewModel.selectSearchFilter(it) },
-                    onClose = { viewModel.closeSearch() },
-                    onTrackClick = { track, list -> viewModel.playTrack(track, list) },
-                    onCollectionClick = { collection ->
-                        viewModel.closeSearch()
-                        viewModel.selectTab(MusicTab.LIBRARY)
-                        viewModel.openCollection(collection)
-                    },
-                    onArtistClick = { artist ->
-                        viewModel.closeSearch()
-                        viewModel.openArtist(artist)
-                    },
-                    onDownloadTrack = onDownloadTrack
-                )
-            }
-
-            AnimatedVisibility(
-                visible = artistDetail.detail != null,
-                enter = fadeIn() + slideInVertically(initialOffsetY = { it / 6 }),
-                exit = fadeOut() + slideOutVertically(targetOffsetY = { it / 6 })
-            ) {
-                ArtistScreen(
-                    artistState = artistDetail,
-                    activeTrackUrl = activeUrl,
-                    bottomContentPadding = bottomOverlayPadding,
-                    onBack = { viewModel.closeArtist() },
-                    onTrackClick = { track, list -> viewModel.playTrack(track, list) },
-                    onPlayShuffled = { tracks -> viewModel.playShuffled(tracks) },
-                    onDownloadTrack = onDownloadTrack
-                )
-            }
-
-            // Floating Glass Mini-Player + Floating Pill Bottom Dock
-            Column(
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .then(
-                        if (searchState.isOpen) {
-                            Modifier
-                                .navigationBarsPadding()
-                                .padding(bottom = 10.dp)
-                        } else {
-                            Modifier
-                        }
-                    ),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                FloatingMiniPlayer(
-                    playerState = playerState,
-                    accentColor = dynamicAccent,
-                    onExpand = { viewModel.setNowPlayingExpanded(true) },
-                    onTogglePlayPause = { viewModel.togglePlayPause() },
-                    onSkipNext = { viewModel.skipNext() }
-                )
-                if (!searchState.isOpen) {
-                    FloatingNavDock(
+            Row(modifier = Modifier.fillMaxSize()) {
+                if (isLandscape) {
+                    GlassNavRail(
                         selectedTab = selectedTab,
                         isSearchOpen = searchState.isOpen,
                         onSelectTab = { tab ->
@@ -186,8 +96,142 @@ fun MusicApp(
                             viewModel.closeSearch()
                             viewModel.selectTab(tab)
                         },
-                        onOpenSearch = { viewModel.openSearch() }
+                        onOpenSearch = { viewModel.openSearch() },
+                        onOpenEqualizer = { viewModel.setEqualizerOpen(true) },
+                        onOpenSettings = { viewModel.setSettingsOpen(true) }
                     )
+                }
+
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxSize()
+                ) {
+                    val activeUrl = activeTrack?.url
+                    when (selectedTab) {
+                        MusicTab.DISCOVER -> DiscoverScreen(
+                            homeState = homeState,
+                            activeTrackUrl = activeUrl,
+                            accentColor = dynamicAccent,
+                            isLandscape = isLandscape,
+                            bottomContentPadding = bottomOverlayPadding,
+                            onTrackClick = { track, list -> viewModel.playTrack(track, list) },
+                            onCollectionClick = { collection ->
+                                viewModel.selectTab(MusicTab.LIBRARY)
+                                viewModel.openCollection(collection)
+                            },
+                            onMoodClick = { mood -> viewModel.openMood(mood) },
+                            onDownloadTrack = onDownloadTrack,
+                            onOpenEqualizer = { viewModel.setEqualizerOpen(true) },
+                            onOpenSettings = { viewModel.setSettingsOpen(true) }
+                        )
+
+                        MusicTab.CHARTS -> ExploreScreen(
+                            homeState = homeState,
+                            activeTrackUrl = activeUrl,
+                            isLandscape = isLandscape,
+                            bottomContentPadding = bottomOverlayPadding,
+                            onMoodClick = { mood -> viewModel.openMood(mood) },
+                            onTrackClick = { track, list -> viewModel.playTrack(track, list) },
+                            onDownloadTrack = onDownloadTrack
+                        )
+
+                        MusicTab.LIBRARY -> LibraryScreen(
+                            homeState = homeState,
+                            collectionDetail = collectionDetail,
+                            activeTrackUrl = activeUrl,
+                            bottomContentPadding = bottomOverlayPadding,
+                            onTrackClick = { track, list -> viewModel.playTrack(track, list) },
+                            onPlayShuffled = { tracks -> viewModel.playShuffled(tracks) },
+                            onCollectionClick = { collection -> viewModel.openCollection(collection) },
+                            onCloseCollection = { viewModel.closeCollection() },
+                            onArtistClick = { artist -> viewModel.openArtist(artist) },
+                            onDownloadTrack = onDownloadTrack
+                        )
+                    }
+
+                    AnimatedVisibility(
+                        visible = searchState.isOpen,
+                        enter = fadeIn(),
+                        exit = fadeOut()
+                    ) {
+                        SearchScreen(
+                            searchState = searchState,
+                            moods = homeState.moods,
+                            activeTrackUrl = activeUrl,
+                            accentColor = dynamicAccent,
+                            isLandscape = isLandscape,
+                            onQueryChange = { viewModel.updateSearchQuery(it) },
+                            onSearchSubmit = { viewModel.executeSearch() },
+                            onSuggestionClick = { suggestion -> viewModel.executeSearch(suggestion) },
+                            onFilterSelect = { viewModel.selectSearchFilter(it) },
+                            onMoodClick = { mood -> viewModel.openMood(mood) },
+                            onClose = { viewModel.closeSearch() },
+                            onTrackClick = { track, list -> viewModel.playTrack(track, list) },
+                            onCollectionClick = { collection ->
+                                viewModel.closeSearch()
+                                viewModel.selectTab(MusicTab.LIBRARY)
+                                viewModel.openCollection(collection)
+                            },
+                            onArtistClick = { artist ->
+                                viewModel.closeSearch()
+                                viewModel.openArtist(artist)
+                            },
+                            onDownloadTrack = onDownloadTrack
+                        )
+                    }
+
+                    AnimatedVisibility(
+                        visible = artistDetail.detail != null,
+                        enter = fadeIn() + slideInVertically(initialOffsetY = { it / 6 }),
+                        exit = fadeOut() + slideOutVertically(targetOffsetY = { it / 6 })
+                    ) {
+                        ArtistScreen(
+                            artistState = artistDetail,
+                            activeTrackUrl = activeUrl,
+                            bottomContentPadding = bottomOverlayPadding,
+                            onBack = { viewModel.closeArtist() },
+                            onTrackClick = { track, list -> viewModel.playTrack(track, list) },
+                            onPlayShuffled = { tracks -> viewModel.playShuffled(tracks) },
+                            onDownloadTrack = onDownloadTrack
+                        )
+                    }
+
+                    // Bottom Overlay: Floating Mini-Player + (in Portrait) Floating Pill Dock
+                    Column(
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .then(
+                                if (isLandscape || searchState.isOpen) {
+                                    Modifier
+                                        .navigationBarsPadding()
+                                        .padding(bottom = 10.dp)
+                                } else {
+                                    Modifier
+                                }
+                            ),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        FloatingMiniPlayer(
+                            playerState = playerState,
+                            accentColor = dynamicAccent,
+                            onExpand = { viewModel.setNowPlayingExpanded(true) },
+                            onTogglePlayPause = { viewModel.togglePlayPause() },
+                            onSkipNext = { viewModel.skipNext() }
+                        )
+                        if (!isLandscape && !searchState.isOpen) {
+                            FloatingNavDock(
+                                selectedTab = selectedTab,
+                                isSearchOpen = searchState.isOpen,
+                                onSelectTab = { tab ->
+                                    viewModel.closeArtist()
+                                    viewModel.closeSearch()
+                                    viewModel.selectTab(tab)
+                                },
+                                onOpenSearch = { viewModel.openSearch() }
+                            )
+                        }
+                    }
                 }
             }
 
@@ -200,6 +244,7 @@ fun MusicApp(
                     playerState = playerState,
                     relatedTracks = relatedTracks,
                     accentColor = dynamicAccent,
+                    isLandscape = isLandscape,
                     onCollapse = { viewModel.setNowPlayingExpanded(false) },
                     onTogglePlayPause = { viewModel.togglePlayPause() },
                     onSkipNext = { viewModel.skipNext() },

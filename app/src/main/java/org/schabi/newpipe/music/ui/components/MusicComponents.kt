@@ -12,12 +12,14 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -554,8 +556,8 @@ fun FloatingNavDock(
                 MusicTab.entries.forEach { tab ->
                     val isSelected = selectedTab == tab && !isSearchOpen
                     val icon = when (tab) {
-                        MusicTab.HOME -> MusicIcons.Home
-                        MusicTab.EXPLORE -> MusicIcons.Explore
+                        MusicTab.DISCOVER -> MusicIcons.Explore
+                        MusicTab.CHARTS -> MusicIcons.MusicNote
                         MusicTab.LIBRARY -> MusicIcons.LibraryMusic
                     }
                     Row(
@@ -604,6 +606,223 @@ fun FloatingNavDock(
                     tint = TextPrimary,
                     modifier = Modifier.size(22.dp)
                 )
+            }
+        }
+    }
+}
+
+@Composable
+fun GlassNavRail(
+    selectedTab: MusicTab,
+    isSearchOpen: Boolean,
+    onSelectTab: (MusicTab) -> Unit,
+    onOpenSearch: () -> Unit,
+    onOpenEqualizer: () -> Unit,
+    onOpenSettings: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        color = GlassDockBg,
+        shape = RoundedCornerShape(24.dp),
+        border = BorderStroke(1.dp, GlassBorder),
+        shadowElevation = 14.dp,
+        modifier = modifier
+            .statusBarsPadding()
+            .navigationBarsPadding()
+            .padding(start = 12.dp, top = 12.dp, bottom = 12.dp)
+            .width(76.dp)
+            .fillMaxHeight()
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(vertical = 12.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.SpaceBetween
+        ) {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                GlassIconButton(
+                    icon = MusicIcons.Search,
+                    contentDescription = "Search",
+                    onClick = onOpenSearch,
+                    tint = if (isSearchOpen) MaterialTheme.colorScheme.primary else TextPrimary
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                MusicTab.entries.forEach { tab ->
+                    val isSelected = selectedTab == tab && !isSearchOpen
+                    val icon = when (tab) {
+                        MusicTab.DISCOVER -> MusicIcons.Explore
+                        MusicTab.CHARTS -> MusicIcons.MusicNote
+                        MusicTab.LIBRARY -> MusicIcons.LibraryMusic
+                    }
+                    Column(
+                        modifier = Modifier
+                            .width(60.dp)
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(if (isSelected) GlassFillStrong else Color.Transparent)
+                            .clickable { onSelectTab(tab) }
+                            .padding(vertical = 10.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Icon(
+                            imageVector = icon,
+                            contentDescription = tab.label,
+                            tint = if (isSelected) MaterialTheme.colorScheme.primary else TextSecondary,
+                            modifier = Modifier.size(22.dp)
+                        )
+                        Spacer(modifier = Modifier.height(3.dp))
+                        Text(
+                            text = tab.label,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = if (isSelected) TextPrimary else TextSecondary,
+                            maxLines = 1
+                        )
+                    }
+                }
+            }
+
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                GlassIconButton(
+                    icon = MusicIcons.Equalizer,
+                    contentDescription = "Equalizer",
+                    onClick = onOpenEqualizer,
+                    size = 38.dp
+                )
+                GlassIconButton(
+                    icon = MusicIcons.Settings,
+                    contentDescription = "Settings",
+                    onClick = onOpenSettings,
+                    size = 38.dp
+                )
+            }
+        }
+    }
+}
+
+@Composable
+fun FeaturedTrackHeroCard(
+    track: MusicTrack,
+    accentColor: Color,
+    onPlayClick: () -> Unit,
+    onDownloadClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val shape = RoundedCornerShape(22.dp)
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(176.dp)
+            .clip(shape)
+            .background(SurfaceElevated)
+            .border(1.dp, GlassBorder, shape)
+            .clickable(onClick = onPlayClick)
+    ) {
+        if (!track.thumbnailUrl.isNullOrBlank()) {
+            AsyncImage(
+                model = track.thumbnailUrl,
+                contentDescription = track.title,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.matchParentSize()
+            )
+        }
+        Box(
+            modifier = Modifier
+                .matchParentSize()
+                .background(
+                    Brush.horizontalGradient(
+                        colors = listOf(
+                            ObsidianBg.copy(alpha = 0.92f),
+                            ObsidianBg.copy(alpha = 0.68f),
+                            accentColor.copy(alpha = 0.25f)
+                        )
+                    )
+                )
+        )
+
+        Row(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(18.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.SpaceBetween
+            ) {
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(accentColor.copy(alpha = 0.26f))
+                        .border(1.dp, accentColor.copy(alpha = 0.55f), RoundedCornerShape(10.dp))
+                        .padding(horizontal = 10.dp, vertical = 4.dp)
+                ) {
+                    Text(
+                        text = "FEATURED DISCOVERY",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = TextPrimary
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(10.dp))
+
+                Text(
+                    text = track.title,
+                    style = MaterialTheme.typography.titleLarge,
+                    color = TextPrimary,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = track.artist.ifBlank { "Unknown Artist" },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = TextSecondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+
+                Spacer(modifier = Modifier.height(12.dp))
+
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(20.dp))
+                            .background(TextPrimary)
+                            .clickable(onClick = onPlayClick)
+                            .padding(horizontal = 16.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = MusicIcons.PlayArrow,
+                            contentDescription = "Play",
+                            tint = ObsidianBg,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text(
+                            text = "Play now",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = ObsidianBg
+                        )
+                    }
+                    GlassIconButton(
+                        icon = MusicIcons.Download,
+                        contentDescription = "Download",
+                        onClick = onDownloadClick,
+                        size = 36.dp
+                    )
+                }
             }
         }
     }

@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -42,6 +43,8 @@ data class MusicSearchUiState(
     val query: String = "",
     val filter: SearchFilter = SearchFilter.SONGS,
     val isLoading: Boolean = false,
+    val suggestions: List<String> = emptyList(),
+    val recentQueries: List<String> = emptyList(),
     val results: SearchResults = SearchResults()
 )
 
@@ -61,7 +64,7 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
     private val repository = MusicRepository(application)
     private val playerBridge = MusicPlayerBridge(application)
 
-    private val _selectedTab = MutableStateFlow(MusicTab.HOME)
+    private val _selectedTab = MutableStateFlow(MusicTab.DISCOVER)
     val selectedTab: StateFlow<MusicTab> = _selectedTab.asStateFlow()
 
     private val _homeState = MutableStateFlow(
@@ -93,6 +96,7 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
     val playerState: StateFlow<PlayerUiState> = playerBridge.playerState
     val equalizerState: StateFlow<EqualizerUiState> = playerBridge.equalizerState
 
+    private var suggestionJob: Job? = null
     private var searchJob: Job? = null
     private var relatedJob: Job? = null
 
@@ -148,14 +152,48 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
 
     fun openSearch() {
         _searchState.update { it.copy(isOpen = true) }
+        viewModelScope.launch {
+            val recent = repository.getRecentSearchQueries()
+            _searchState.update { it.copy(recentQueries = recent) }
+        }
     }
 
     fun closeSearch() {
+        suggestionJob?.cancel()
+        searchJob?.cancel()
         _searchState.update { it.copy(isOpen = false) }
     }
 
     fun updateSearchQuery(query: String) {
         _searchState.update { it.copy(query = query) }
+        suggestionJob?.cancel()
+        searchJob?.cancel()
+
+        if (query.isBlank()) {
+            _searchState.update {
+                it.copy(
+                    isLoading = false,
+                    suggestions = emptyList(),
+                    results = SearchResults()
+                )
+            }
+            return
+        }
+
+        // Stage 1: Fast cascading autocomplete suggestions
+        suggestionJob = viewModelScope.launch {
+            delay(160L)
+            val suggestions = repository.getSearchSuggestions(query)
+            _searchState.update { it.copy(suggestions = suggestions) }
+        }
+
+        // Stage 2: Automatic live search without pressing Enter
+        searchJob = viewModelScope.launch {
+            delay(420L)
+            _searchState.update { it.copy(isLoading = true) }
+            val results = repository.searchMusic(query, _searchState.value.filter)
+            _searchState.update { it.copy(isLoading = false, results = results) }
+        }
     }
 
     fun selectSearchFilter(filter: SearchFilter) {
@@ -171,11 +209,20 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
         if (explicitQuery != null) {
             _searchState.update { it.copy(query = explicitQuery, isOpen = true) }
         }
+        suggestionJob?.cancel()
         searchJob?.cancel()
         searchJob = viewModelScope.launch {
-            _searchState.update { it.copy(isLoading = true) }
+            _searchState.update { it.copy(isLoading = true, suggestions = emptyList()) }
+            repository.saveSearchQuery(query)
             val results = repository.searchMusic(query, _searchState.value.filter)
-            _searchState.update { it.copy(isLoading = false, results = results) }
+            val recent = repository.getRecentSearchQueries()
+            _searchState.update {
+                it.copy(
+                    isLoading = false,
+                    results = results,
+                    recentQueries = recent
+                )
+            }
         }
     }
 

@@ -20,6 +20,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import org.schabi.newpipe.BuildConfig
+import org.schabi.newpipe.music.model.MusicBrand
 import org.schabi.newpipe.music.ui.components.GlassContainer
 import org.schabi.newpipe.music.ui.icons.MusicIcons
 import org.schabi.newpipe.music.ui.theme.SurfaceDark
@@ -50,7 +51,7 @@ fun SettingsSheet(
                 color = TextPrimary
             )
             Text(
-                text = "NewPipe Music v${BuildConfig.VERSION_NAME}",
+                text = "${MusicBrand.APP_NAME} v${BuildConfig.VERSION_NAME}",
                 style = MaterialTheme.typography.bodySmall,
                 color = TextSecondary
             )

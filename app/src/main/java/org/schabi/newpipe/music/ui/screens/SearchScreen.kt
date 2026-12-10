@@ -1,5 +1,10 @@
 package org.schabi.newpipe.music.ui.screens
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -42,10 +47,12 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
+import org.schabi.newpipe.music.model.MoodGenreChip
 import org.schabi.newpipe.music.model.MusicArtist
 import org.schabi.newpipe.music.model.MusicCollection
 import org.schabi.newpipe.music.model.MusicTrack
 import org.schabi.newpipe.music.model.SearchFilter
+import org.schabi.newpipe.music.ui.components.FeaturedTrackHeroCard
 import org.schabi.newpipe.music.ui.components.GlassIconButton
 import org.schabi.newpipe.music.ui.components.SectionHeader
 import org.schabi.newpipe.music.ui.components.TrackRow
@@ -62,10 +69,15 @@ import org.schabi.newpipe.music.viewmodel.MusicSearchUiState
 @Composable
 fun SearchScreen(
     searchState: MusicSearchUiState,
+    moods: List<MoodGenreChip>,
     activeTrackUrl: String?,
+    accentColor: Color,
+    isLandscape: Boolean,
     onQueryChange: (String) -> Unit,
     onSearchSubmit: () -> Unit,
+    onSuggestionClick: (String) -> Unit,
     onFilterSelect: (SearchFilter) -> Unit,
+    onMoodClick: (MoodGenreChip) -> Unit,
     onClose: () -> Unit,
     onTrackClick: (MusicTrack, List<MusicTrack>) -> Unit,
     onCollectionClick: (MusicCollection) -> Unit,
@@ -80,6 +92,7 @@ fun SearchScreen(
             .statusBarsPadding()
             .navigationBarsPadding()
     ) {
+        // Glass Search Bar with live progress indicator (auto-searches without Enter)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -109,7 +122,7 @@ fun SearchScreen(
                 ) {
                     if (searchState.query.isEmpty()) {
                         Text(
-                            text = "Search songs, artists, albums...",
+                            text = "Type to search instantly...",
                             style = MaterialTheme.typography.bodyMedium,
                             color = TextSecondary
                         )
@@ -123,6 +136,16 @@ fun SearchScreen(
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                         keyboardActions = KeyboardActions(onSearch = { onSearchSubmit() }),
                         modifier = Modifier.fillMaxWidth()
+                    )
+                }
+
+                if (searchState.isLoading) {
+                    CircularProgressIndicator(
+                        color = accentColor,
+                        strokeWidth = 2.dp,
+                        modifier = Modifier
+                            .padding(end = 8.dp)
+                            .size(18.dp)
                     )
                 }
 
@@ -148,6 +171,7 @@ fun SearchScreen(
             }
         }
 
+        // Filter Chips
         LazyRow(
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -175,20 +199,126 @@ fun SearchScreen(
             }
         }
 
-        Spacer(modifier = Modifier.height(6.dp))
-
-        if (searchState.isLoading) {
-            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
+        // Cascade Stage 1: Instant Live Suggestions Row
+        AnimatedVisibility(
+            visible = searchState.suggestions.isNotEmpty() && searchState.query.isNotBlank(),
+            enter = fadeIn() + expandVertically(),
+            exit = fadeOut() + shrinkVertically()
+        ) {
+            LazyRow(
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                itemsIndexed(
+                    searchState.suggestions,
+                    key = { index, text -> "sug_${index}_$text" }
+                ) { _, suggestion ->
+                    Row(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(SurfaceElevated.copy(alpha = 0.85f))
+                            .border(1.dp, GlassBorderSubtle, RoundedCornerShape(16.dp))
+                            .clickable { onSuggestionClick(suggestion) }
+                            .padding(horizontal = 12.dp, vertical = 7.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = MusicIcons.Search,
+                            contentDescription = null,
+                            tint = TextSecondary,
+                            modifier = Modifier.size(14.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = suggestion,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = TextPrimary
+                        )
+                    }
+                }
             }
-            return
         }
+
+        Spacer(modifier = Modifier.height(4.dp))
 
         val hasResults = searchState.results.artists.isNotEmpty() ||
             searchState.results.collections.isNotEmpty() ||
             searchState.results.tracks.isNotEmpty()
 
-        if (!hasResults) {
+        // Empty query state: Recent searches + Moods
+        if (searchState.query.isBlank()) {
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(bottom = 120.dp)
+            ) {
+                if (searchState.recentQueries.isNotEmpty()) {
+                    item {
+                        SectionHeader(title = "Recent searches")
+                        LazyRow(
+                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            itemsIndexed(
+                                searchState.recentQueries,
+                                key = { index, q -> "recent_q_${index}_$q" }
+                            ) { _, recentQuery ->
+                                Box(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(18.dp))
+                                        .background(GlassFill)
+                                        .border(1.dp, GlassBorderSubtle, RoundedCornerShape(18.dp))
+                                        .clickable { onSuggestionClick(recentQuery) }
+                                        .padding(horizontal = 14.dp, vertical = 8.dp)
+                                ) {
+                                    Text(
+                                        text = recentQuery,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = TextPrimary
+                                    )
+                                }
+                            }
+                        }
+                        Spacer(modifier = Modifier.height(14.dp))
+                    }
+                }
+
+                item {
+                    SectionHeader(title = "Browse by mood")
+                    LazyRow(
+                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        items(moods) { mood ->
+                            Row(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(18.dp))
+                                    .background(GlassFill)
+                                    .border(1.dp, GlassBorderSubtle, RoundedCornerShape(18.dp))
+                                    .clickable { onMoodClick(mood) }
+                                    .padding(horizontal = 14.dp, vertical = 9.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(8.dp)
+                                        .clip(CircleShape)
+                                        .background(Color(mood.accentHex))
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(
+                                    text = mood.title,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = TextPrimary
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+            return
+        }
+
+        if (!hasResults && !searchState.isLoading) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -196,11 +326,7 @@ fun SearchScreen(
                 contentAlignment = Alignment.Center
             ) {
                 Text(
-                    text = if (searchState.query.isBlank()) {
-                        "Type a song, artist, or playlist name to search"
-                    } else {
-                        "No results found for \"${searchState.query}\""
-                    },
+                    text = "Searching as you type for \"${searchState.query}\"...",
                     style = MaterialTheme.typography.bodyMedium,
                     color = TextSecondary
                 )
@@ -208,10 +334,76 @@ fun SearchScreen(
             return
         }
 
+        // Cascade Stage 2: Top Result -> Tracks -> Artists -> Albums & Playlists
+        val topTrack = searchState.results.tracks.firstOrNull()
+        val remainingTracks = if (searchState.results.tracks.size > 1) {
+            searchState.results.tracks.drop(1)
+        } else {
+            emptyList()
+        }
+
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(bottom = 120.dp)
         ) {
+            if (topTrack != null) {
+                item {
+                    SectionHeader(title = "Top result")
+                    FeaturedTrackHeroCard(
+                        track = topTrack,
+                        accentColor = accentColor,
+                        onPlayClick = { onTrackClick(topTrack, searchState.results.tracks) },
+                        onDownloadClick = { onDownloadTrack(topTrack) },
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
+                    )
+                    Spacer(modifier = Modifier.height(10.dp))
+                }
+            }
+
+            if (remainingTracks.isNotEmpty()) {
+                item {
+                    SectionHeader(title = "Songs")
+                }
+                if (isLandscape) {
+                    itemsIndexed(
+                        remainingTracks.chunked(2),
+                        key = { index, pair -> "s_row_${index}_${pair.first().url}" }
+                    ) { _, pair ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 8.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            pair.forEach { track ->
+                                TrackRow(
+                                    track = track,
+                                    isActive = track.url == activeTrackUrl,
+                                    onClick = { onTrackClick(track, searchState.results.tracks) },
+                                    onDownloadClick = { onDownloadTrack(track) },
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+                            if (pair.size == 1) {
+                                Spacer(modifier = Modifier.weight(1f))
+                            }
+                        }
+                    }
+                } else {
+                    itemsIndexed(
+                        remainingTracks,
+                        key = { index, item -> "track_${index}_${item.url}" }
+                    ) { _, track ->
+                        TrackRow(
+                            track = track,
+                            isActive = track.url == activeTrackUrl,
+                            onClick = { onTrackClick(track, searchState.results.tracks) },
+                            onDownloadClick = { onDownloadTrack(track) }
+                        )
+                    }
+                }
+            }
+
             if (searchState.results.artists.isNotEmpty()) {
                 item {
                     SectionHeader(title = "Artists")
@@ -325,23 +517,6 @@ fun SearchScreen(
                             )
                         }
                     }
-                }
-            }
-
-            if (searchState.results.tracks.isNotEmpty()) {
-                item {
-                    SectionHeader(title = "Tracks")
-                }
-                itemsIndexed(
-                    searchState.results.tracks,
-                    key = { index, item -> "track_${index}_${item.url}" }
-                ) { _, track ->
-                    TrackRow(
-                        track = track,
-                        isActive = track.url == activeTrackUrl,
-                        onClick = { onTrackClick(track, searchState.results.tracks) },
-                        onDownloadClick = { onDownloadTrack(track) }
-                    )
                 }
             }
         }

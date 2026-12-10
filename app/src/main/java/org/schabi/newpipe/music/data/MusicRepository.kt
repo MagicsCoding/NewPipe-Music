@@ -171,6 +171,27 @@ class MusicRepository(private val context: Context) {
         SearchResults(tracks = tracks, collections = collections, artists = artists)
     }
 
+    suspend fun getSearchSuggestions(query: String): List<String> = withContext(Dispatchers.IO) {
+        if (query.isBlank()) return@withContext emptyList()
+        runCatching {
+            ExtractorHelper.suggestionsFor(youtubeServiceId, query).await()
+        }.getOrNull().orEmpty().take(8)
+    }
+
+    suspend fun getRecentSearchQueries(): List<String> = withContext(Dispatchers.IO) {
+        runCatching {
+            historyManager.getRelatedSearches("", 10, 10).firstOrError().await()
+        }.getOrNull().orEmpty()
+    }
+
+    suspend fun saveSearchQuery(query: String) = withContext(Dispatchers.IO) {
+        val trimmed = query.trim()
+        if (trimmed.isEmpty()) return@withContext
+        runCatching {
+            historyManager.onSearched(youtubeServiceId, trimmed).ignoreElement().await()
+        }
+    }
+
     suspend fun getRelatedRadioTracks(streamUrl: String, serviceId: Int = youtubeServiceId): List<MusicTrack> = withContext(Dispatchers.IO) {
         val streamInfo = runCatching {
             ExtractorHelper.getStreamInfo(serviceId, streamUrl, false).await()

@@ -2,9 +2,13 @@ package org.schabi.newpipe.music.model
 
 import org.schabi.newpipe.extractor.stream.StreamInfoItem
 
+object MusicBrand {
+    const val APP_NAME = "NewPipe Music"
+}
+
 enum class MusicTab(val label: String) {
-    HOME("Home"),
-    EXPLORE("Explore"),
+    DISCOVER("Discover"),
+    CHARTS("Charts"),
     LIBRARY("Library")
 }
 

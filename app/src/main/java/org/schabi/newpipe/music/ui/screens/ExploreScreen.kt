@@ -43,12 +43,15 @@ import org.schabi.newpipe.music.viewmodel.MusicHomeUiState
 fun ExploreScreen(
     homeState: MusicHomeUiState,
     activeTrackUrl: String?,
+    isLandscape: Boolean,
     bottomContentPadding: Dp,
     onMoodClick: (MoodGenreChip) -> Unit,
     onTrackClick: (MusicTrack, List<MusicTrack>) -> Unit,
     onDownloadTrack: (MusicTrack) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val moodColumns = if (isLandscape) 4 else 2
+
     LazyColumn(
         modifier = modifier
             .fillMaxSize()
@@ -58,12 +61,12 @@ fun ExploreScreen(
         item {
             Column(modifier = Modifier.padding(horizontal = 20.dp, vertical = 14.dp)) {
                 Text(
-                    text = "Explore",
+                    text = "Charts & Moods",
                     style = MaterialTheme.typography.displaySmall,
                     color = TextPrimary
                 )
                 Text(
-                    text = "Discover moods, genres & global charts",
+                    text = "Browse vibes, genres & top hits",
                     style = MaterialTheme.typography.bodySmall,
                     color = TextSecondary
                 )
@@ -76,7 +79,7 @@ fun ExploreScreen(
                 modifier = Modifier.padding(horizontal = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                homeState.moods.chunked(2).forEach { rowItems ->
+                homeState.moods.chunked(moodColumns).forEach { rowItems ->
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -110,7 +113,7 @@ fun ExploreScreen(
                                 )
                             }
                         }
-                        if (rowItems.size == 1) {
+                        repeat(moodColumns - rowItems.size) {
                             Spacer(modifier = Modifier.weight(1f))
                         }
                     }
@@ -123,30 +126,72 @@ fun ExploreScreen(
             item {
                 SectionHeader(title = "Top charts", subtitle = "Most popular tracks")
             }
-            itemsIndexed(
-                homeState.trendingMusic,
-                key = { index, item -> "chart_${index}_${item.url}" }
-            ) { index, track ->
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = "%02d".format(index + 1),
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = if (index < 3) MaterialTheme.colorScheme.primary else TextSecondary,
+            if (isLandscape) {
+                val indexedTracks = homeState.trendingMusic.withIndex().toList()
+                itemsIndexed(
+                    indexedTracks.chunked(2),
+                    key = { rowIdx, pair -> "chart_row_${rowIdx}_${pair.first().value.url}" }
+                ) { _, pair ->
+                    Row(
                         modifier = Modifier
-                            .padding(start = 18.dp)
-                            .width(30.dp)
-                    )
-                    TrackRow(
-                        track = track,
-                        isActive = track.url == activeTrackUrl,
-                        onClick = { onTrackClick(track, homeState.trendingMusic) },
-                        onDownloadClick = { onDownloadTrack(track) },
-                        modifier = Modifier.weight(1f)
-                    )
+                            .fillMaxWidth()
+                            .padding(horizontal = 8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        pair.forEach { indexed ->
+                            Row(
+                                modifier = Modifier.weight(1f),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "%02d".format(indexed.index + 1),
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = if (indexed.index < 3) MaterialTheme.colorScheme.primary else TextSecondary,
+                                    modifier = Modifier
+                                        .padding(start = 12.dp)
+                                        .width(28.dp)
+                                )
+                                TrackRow(
+                                    track = indexed.value,
+                                    isActive = indexed.value.url == activeTrackUrl,
+                                    onClick = { onTrackClick(indexed.value, homeState.trendingMusic) },
+                                    onDownloadClick = { onDownloadTrack(indexed.value) },
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+                        }
+                        if (pair.size == 1) {
+                            Spacer(modifier = Modifier.weight(1f))
+                        }
+                    }
+                }
+            } else {
+                itemsIndexed(
+                    homeState.trendingMusic,
+                    key = { index, item -> "chart_${index}_${item.url}" }
+                ) { index, track ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "%02d".format(index + 1),
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = if (index < 3) MaterialTheme.colorScheme.primary else TextSecondary,
+                            modifier = Modifier
+                                .padding(start = 18.dp)
+                                .width(30.dp)
+                        )
+                        TrackRow(
+                            track = track,
+                            isActive = track.url == activeTrackUrl,
+                            onClick = { onTrackClick(track, homeState.trendingMusic) },
+                            onDownloadClick = { onDownloadTrack(track) },
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
                 }
             }
         }
