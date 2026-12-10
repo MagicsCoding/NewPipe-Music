@@ -74,7 +74,7 @@ class MusicRepository(private val context: Context) {
         playlists.map { meta ->
             MusicCollection(
                 url = "local://playlist/${meta.uid}",
-                title = meta.name.orEmpty(),
+                title = meta.orderingName.orEmpty(),
                 subtitle = "${meta.streamCount} tracks",
                 thumbnailUrl = meta.thumbnailUrl,
                 streamCount = meta.streamCount,
