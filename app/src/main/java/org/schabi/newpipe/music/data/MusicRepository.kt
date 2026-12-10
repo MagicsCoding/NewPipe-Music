@@ -122,17 +122,18 @@ class MusicRepository(private val context: Context) {
     }
 
     suspend fun getTrendingMusic(): List<MusicTrack> = withContext(Dispatchers.IO) {
-        val kioskId = runCatching {
+        val kioskUrl = runCatching {
             val kioskList = ServiceList.YouTube.kioskList
-            if (kioskList.availableKiosks.contains("trending_music")) {
+            val kioskId = if (kioskList.availableKiosks.contains("trending_music")) {
                 "trending_music"
             } else {
                 kioskList.defaultKioskId
             }
+            kioskList.getListLinkHandlerFactoryByType(kioskId).fromId(kioskId).url
         }.getOrNull() ?: return@withContext emptyList()
 
         val kioskInfo = runCatching {
-            ExtractorHelper.getKioskInfo(youtubeServiceId, kioskId, false).await()
+            ExtractorHelper.getKioskInfo(youtubeServiceId, kioskUrl, false).await()
         }.getOrNull() ?: return@withContext emptyList()
 
         kioskInfo.relatedItems
@@ -171,24 +172,24 @@ class MusicRepository(private val context: Context) {
     }
 
     suspend fun getRelatedRadioTracks(streamUrl: String, serviceId: Int = youtubeServiceId): List<MusicTrack> = withContext(Dispatchers.IO) {
-            val streamInfo = runCatching {
-                ExtractorHelper.getStreamInfo(serviceId, streamUrl, false).await()
-            }.getOrNull() ?: return@withContext emptyList()
+        val streamInfo = runCatching {
+            ExtractorHelper.getStreamInfo(serviceId, streamUrl, false).await()
+        }.getOrNull() ?: return@withContext emptyList()
 
-            streamInfo.relatedItems
-                .filterIsInstance<StreamInfoItem>()
-                .map { it.toMusicTrack() }
-        }
+        streamInfo.relatedItems
+            .filterIsInstance<StreamInfoItem>()
+            .map { it.toMusicTrack() }
+    }
 
     suspend fun getRemotePlaylistTracks(playlistUrl: String, serviceId: Int = youtubeServiceId): List<MusicTrack> = withContext(Dispatchers.IO) {
-            val playlistInfo = runCatching {
-                ExtractorHelper.getPlaylistInfo(serviceId, playlistUrl, false).await()
-            }.getOrNull() ?: return@withContext emptyList()
+        val playlistInfo = runCatching {
+            ExtractorHelper.getPlaylistInfo(serviceId, playlistUrl, false).await()
+        }.getOrNull() ?: return@withContext emptyList()
 
-            playlistInfo.relatedItems
-                .filterIsInstance<StreamInfoItem>()
-                .map { it.toMusicTrack() }
-        }
+        playlistInfo.relatedItems
+            .filterIsInstance<StreamInfoItem>()
+            .map { it.toMusicTrack() }
+    }
 
     private fun StreamInfoItem.toMusicTrack(): MusicTrack = MusicTrack(
         url = url,

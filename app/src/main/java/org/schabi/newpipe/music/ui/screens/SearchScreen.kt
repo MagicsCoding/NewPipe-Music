@@ -11,12 +11,15 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -69,6 +72,8 @@ fun SearchScreen(
         modifier = modifier
             .fillMaxSize()
             .background(AmoledBlack)
+            .statusBarsPadding()
+            .navigationBarsPadding()
     ) {
         Row(
             modifier = Modifier
@@ -148,7 +153,7 @@ fun SearchScreen(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(bottom = 24.dp)
         ) {
-            items(searchState.results.artists, key = { it.url }) { artist ->
+            itemsIndexed(searchState.results.artists, key = { index, item -> "artist_${index}_${item.url}" }) { _, artist ->
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -182,7 +187,7 @@ fun SearchScreen(
                 }
             }
 
-            items(searchState.results.collections, key = { it.url }) { collection ->
+            itemsIndexed(searchState.results.collections, key = { index, item -> "col_${index}_${item.url}" }) { _, collection ->
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -216,7 +221,7 @@ fun SearchScreen(
                 }
             }
 
-            items(searchState.results.tracks, key = { it.url }) { track ->
+            itemsIndexed(searchState.results.tracks, key = { index, item -> "track_${index}_${item.url}" }) { _, track ->
                 TrackRow(
                     track = track,
                     isActive = track.url == activeTrackUrl,

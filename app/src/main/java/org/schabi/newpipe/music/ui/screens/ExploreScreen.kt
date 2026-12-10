@@ -94,7 +94,7 @@ fun ExploreScreen(
             item {
                 SectionHeader(title = "Top charts")
             }
-            itemsIndexed(homeState.trendingMusic, key = { _, item -> item.url }) { index, track ->
+            itemsIndexed(homeState.trendingMusic, key = { index, item -> "chart_${index}_${item.url}" }) { index, track ->
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically

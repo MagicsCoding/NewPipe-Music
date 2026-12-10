@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -84,7 +85,7 @@ fun HomeScreen(
                     contentPadding = PaddingValues(horizontal = 16.dp),
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    items(homeState.listenAgain, key = { it.url }) { track ->
+                    itemsIndexed(homeState.listenAgain, key = { index, item -> "listen_${index}_${item.url}" }) { _, track ->
                         TrackSquareCard(
                             track = track,
                             onClick = { onTrackClick(track, homeState.listenAgain) }
@@ -102,7 +103,7 @@ fun HomeScreen(
                     contentPadding = PaddingValues(horizontal = 16.dp),
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    items(homeState.localPlaylists, key = { it.url }) { playlist ->
+                    itemsIndexed(homeState.localPlaylists, key = { index, item -> "playlist_${index}_${item.url}" }) { _, playlist ->
                         CollectionCard(
                             collection = playlist,
                             onClick = { onCollectionClick(playlist) }
@@ -117,7 +118,7 @@ fun HomeScreen(
             item {
                 SectionHeader(title = "Quick picks & charts")
             }
-            items(homeState.trendingMusic.take(25), key = { it.url }) { track ->
+            itemsIndexed(homeState.trendingMusic.take(25), key = { index, item -> "trending_${index}_${item.url}" }) { _, track ->
                 TrackRow(
                     track = track,
                     isActive = track.url == activeTrackUrl,

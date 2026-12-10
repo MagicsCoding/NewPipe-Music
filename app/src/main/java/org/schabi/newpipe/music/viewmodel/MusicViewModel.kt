@@ -4,9 +4,13 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChangedBy
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import org.schabi.newpipe.music.data.MusicRepository
@@ -82,6 +86,18 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
 
     init {
         refreshAll()
+        viewModelScope.launch {
+            playerState
+                .map { it.currentTrack }
+                .distinctUntilChangedBy { it?.url }
+                .collect { track ->
+                    if (track != null) {
+                        loadRelatedRadio(track)
+                    } else {
+                        _relatedTracks.value = emptyList()
+                    }
+                }
+        }
     }
 
     fun bindPlayer() {
@@ -99,19 +115,21 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
     fun refreshAll() {
         viewModelScope.launch {
             _homeState.update { it.copy(isLoading = true, errorMessage = null) }
-            val listenAgain = repository.getLocalListenAgain()
-            val playlists = repository.getLocalPlaylists()
-            val artists = repository.getSubscribedArtists()
-            val trending = repository.getTrendingMusic()
+            coroutineScope {
+                val listenAgainDeferred = async { repository.getLocalListenAgain() }
+                val playlistsDeferred = async { repository.getLocalPlaylists() }
+                val artistsDeferred = async { repository.getSubscribedArtists() }
+                val trendingDeferred = async { repository.getTrendingMusic() }
 
-            _homeState.update {
-                it.copy(
-                    isLoading = false,
-                    listenAgain = listenAgain,
-                    localPlaylists = playlists,
-                    subscribedArtists = artists,
-                    trendingMusic = trending
-                )
+                _homeState.update {
+                    it.copy(
+                        isLoading = false,
+                        listenAgain = listenAgainDeferred.await(),
+                        localPlaylists = playlistsDeferred.await(),
+                        subscribedArtists = artistsDeferred.await(),
+                        trendingMusic = trendingDeferred.await()
+                    )
+                }
             }
         }
     }

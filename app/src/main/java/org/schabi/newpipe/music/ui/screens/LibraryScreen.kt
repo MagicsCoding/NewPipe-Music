@@ -16,7 +16,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
@@ -80,7 +80,7 @@ fun LibraryScreen(
                     contentPadding = PaddingValues(horizontal = 16.dp),
                     horizontalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
-                    items(homeState.subscribedArtists, key = { it.url }) { artist ->
+                    itemsIndexed(homeState.subscribedArtists, key = { index, item -> "artist_${index}_${item.url}" }) { _, artist ->
                         Column(
                             modifier = Modifier
                                 .width(84.dp)
@@ -130,7 +130,7 @@ fun LibraryScreen(
                     contentPadding = PaddingValues(horizontal = 16.dp),
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    items(homeState.localPlaylists, key = { it.url }) { playlist ->
+                    itemsIndexed(homeState.localPlaylists, key = { index, item -> "playlist_${index}_${item.url}" }) { _, playlist ->
                         CollectionCard(
                             collection = playlist,
                             onClick = { onCollectionClick(playlist) }
@@ -155,7 +155,7 @@ fun LibraryScreen(
                 )
             }
         } else {
-            items(homeState.listenAgain, key = { it.url }) { track ->
+            itemsIndexed(homeState.listenAgain, key = { index, item -> "recent_${index}_${item.url}" }) { _, track ->
                 TrackRow(
                     track = track,
                     isActive = track.url == activeTrackUrl,
@@ -257,7 +257,7 @@ private fun CollectionDetailView(
                 }
             }
         } else {
-            items(detail.tracks, key = { it.url }) { track ->
+            itemsIndexed(detail.tracks, key = { index, item -> "detail_${index}_${item.url}" }) { _, track ->
                 TrackRow(
                     track = track,
                     isActive = track.url == activeTrackUrl,

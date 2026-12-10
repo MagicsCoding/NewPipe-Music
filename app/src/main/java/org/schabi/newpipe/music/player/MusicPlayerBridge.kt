@@ -150,6 +150,7 @@ class MusicPlayerBridge(private val context: Context) {
     fun bindIfNeeded() {
         playerHolder.setListener(listener)
         playerHolder.tryBindIfNeeded(context)
+        activePlayer?.let { syncFromPlayer(it) }
     }
 
     fun unbind() {
