@@ -150,7 +150,7 @@ fun MusicApp(
                         )
                     }
 
-                    AnimatedVisibility(
+                    androidx.compose.animation.AnimatedVisibility(
                         visible = searchState.isOpen,
                         enter = fadeIn(),
                         exit = fadeOut()
@@ -181,7 +181,7 @@ fun MusicApp(
                         )
                     }
 
-                    AnimatedVisibility(
+                    androidx.compose.animation.AnimatedVisibility(
                         visible = artistDetail.detail != null,
                         enter = fadeIn() + slideInVertically(initialOffsetY = { it / 6 }),
                         exit = fadeOut() + slideOutVertically(targetOffsetY = { it / 6 })
