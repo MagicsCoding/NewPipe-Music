@@ -59,6 +59,12 @@ class MusicPlayerBridge(private val context: Context) {
             _playerState.update { it.copy(isConnected = false, isPlaying = false) }
         }
 
+        override fun onServiceDisconnected() {
+            activePlayer = null
+            releaseEqualizer()
+            _playerState.update { it.copy(isConnected = false, isPlaying = false) }
+        }
+
         override fun onQueueUpdate(queue: PlayQueue?) {
             if (queue == null) return
             val tracks = queue.streams.map { it.toMusicTrack() }

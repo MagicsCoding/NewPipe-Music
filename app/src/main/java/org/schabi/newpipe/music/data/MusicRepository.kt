@@ -3,7 +3,6 @@ package org.schabi.newpipe.music.data
 import android.content.Context
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.rx3.await
-import kotlinx.coroutines.rx3.awaitFirstOrNull
 import kotlinx.coroutines.withContext
 import org.schabi.newpipe.extractor.InfoItem
 import org.schabi.newpipe.extractor.ServiceList
@@ -48,7 +47,7 @@ class MusicRepository(private val context: Context) {
 
     suspend fun getLocalListenAgain(): List<MusicTrack> = withContext(Dispatchers.IO) {
         val entries = runCatching {
-            historyManager.getStreamHistorySortedById().awaitFirstOrNull()
+            historyManager.getStreamHistorySortedById().firstOrError().await()
         }.getOrNull().orEmpty()
 
         entries.distinctBy { it.streamEntity.url }
@@ -69,7 +68,7 @@ class MusicRepository(private val context: Context) {
 
     suspend fun getLocalPlaylists(): List<MusicCollection> = withContext(Dispatchers.IO) {
         val playlists = runCatching {
-            localPlaylistManager.getPlaylists().awaitFirstOrNull()
+            localPlaylistManager.getPlaylists().firstOrError().await()
         }.getOrNull().orEmpty()
 
         playlists.map { meta ->
@@ -88,7 +87,7 @@ class MusicRepository(private val context: Context) {
 
     suspend fun getLocalPlaylistTracks(playlistId: Long): List<MusicTrack> = withContext(Dispatchers.IO) {
         val entries = runCatching {
-            localPlaylistManager.getPlaylistStreams(playlistId).awaitFirstOrNull()
+            localPlaylistManager.getPlaylistStreams(playlistId).firstOrError().await()
         }.getOrNull().orEmpty()
 
         entries.map { entry ->
@@ -107,7 +106,7 @@ class MusicRepository(private val context: Context) {
 
     suspend fun getSubscribedArtists(): List<MusicArtist> = withContext(Dispatchers.IO) {
         val subs = runCatching {
-            subscriptionManager.subscriptions().awaitFirstOrNull()
+            subscriptionManager.subscriptions().firstOrError().await()
         }.getOrNull().orEmpty()
 
         subs.map { sub ->
