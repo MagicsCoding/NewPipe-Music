@@ -18,6 +18,7 @@ import org.schabi.newpipe.music.model.EqualizerBandState
 import org.schabi.newpipe.music.model.EqualizerUiState
 import org.schabi.newpipe.music.model.MusicTrack
 import org.schabi.newpipe.music.model.PlaybackMode
+import org.schabi.newpipe.music.model.PlaybackProgress
 import org.schabi.newpipe.music.model.PlayerUiState
 import org.schabi.newpipe.player.Player
 import org.schabi.newpipe.player.PlayerService
@@ -38,6 +39,9 @@ class MusicPlayerBridge(private val context: Context) {
 
     private val _playerState = MutableStateFlow(PlayerUiState())
     val playerState: StateFlow<PlayerUiState> = _playerState.asStateFlow()
+
+    private val _playbackProgress = MutableStateFlow(PlaybackProgress())
+    val playbackProgress: StateFlow<PlaybackProgress> = _playbackProgress.asStateFlow()
 
     private val _equalizerState = MutableStateFlow(EqualizerUiState())
     val equalizerState: StateFlow<EqualizerUiState> = _equalizerState.asStateFlow()
@@ -107,13 +111,11 @@ class MusicPlayerBridge(private val context: Context) {
         }
 
         override fun onProgressUpdate(currentProgress: Int, duration: Int, bufferPercent: Int) {
-            _playerState.update {
-                it.copy(
-                    positionMs = currentProgress.toLong(),
-                    durationMs = duration.toLong().coerceAtLeast(0L),
-                    bufferPercent = bufferPercent
-                )
-            }
+            _playbackProgress.value = PlaybackProgress(
+                positionMs = currentProgress.toLong(),
+                durationMs = duration.toLong().coerceAtLeast(0L),
+                bufferPercent = bufferPercent
+            )
         }
 
         override fun onMetadataUpdate(info: StreamInfo?, queue: PlayQueue?) {
@@ -146,6 +148,7 @@ class MusicPlayerBridge(private val context: Context) {
             activePlayer = null
             releaseEqualizer()
             _playerState.value = PlayerUiState()
+            _playbackProgress.value = PlaybackProgress()
         }
 
         override fun onViewCreated() = Unit

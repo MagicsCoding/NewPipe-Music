@@ -1,6 +1,11 @@
 package org.schabi.newpipe.music.ui.components
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -30,7 +35,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -39,15 +46,22 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
+import coil3.request.ImageRequest
+import coil3.request.crossfade
+import kotlinx.coroutines.flow.StateFlow
 import org.schabi.newpipe.music.model.MusicCollection
 import org.schabi.newpipe.music.model.MusicTab
 import org.schabi.newpipe.music.model.MusicTrack
+import org.schabi.newpipe.music.model.PlaybackProgress
 import org.schabi.newpipe.music.model.PlayerUiState
 import org.schabi.newpipe.music.ui.icons.MusicIcons
 import org.schabi.newpipe.music.ui.theme.AccentViolet
@@ -63,13 +77,139 @@ import org.schabi.newpipe.music.ui.theme.TextPrimary
 import org.schabi.newpipe.music.ui.theme.TextSecondary
 
 @Composable
+fun SmoothArtwork(
+    url: String?,
+    contentDescription: String?,
+    modifier: Modifier = Modifier,
+    sizePx: Int = 320,
+    fallbackIcon: ImageVector = MusicIcons.MusicNote,
+    fallbackIconSize: Dp = 24.dp
+) {
+    if (!url.isNullOrBlank()) {
+        val context = LocalContext.current
+        val request = remember(url, sizePx) {
+            ImageRequest.Builder(context)
+                .data(url)
+                .size(sizePx)
+                .crossfade(220)
+                .build()
+        }
+        AsyncImage(
+            model = request,
+            contentDescription = contentDescription,
+            contentScale = ContentScale.Crop,
+            modifier = modifier
+        )
+    } else {
+        Box(modifier = modifier, contentAlignment = Alignment.Center) {
+            Icon(
+                imageVector = fallbackIcon,
+                contentDescription = null,
+                tint = TextSecondary,
+                modifier = Modifier.size(fallbackIconSize)
+            )
+        }
+    }
+}
+
+@Composable
+fun DiscoverLoadingSkeleton(modifier: Modifier = Modifier) {
+    val transition = rememberInfiniteTransition(label = "shimmer")
+    val shimmerX by transition.animateFloat(
+        initialValue = 0f,
+        targetValue = 900f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 1100, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "shimmerX"
+    )
+    val shimmerBrush = Brush.linearGradient(
+        colors = listOf(
+            GlassFill,
+            GlassFillStrong,
+            GlassFill
+        ),
+        start = Offset(shimmerX - 300f, 0f),
+        end = Offset(shimmerX, 300f)
+    )
+
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .statusBarsPadding()
+            .padding(horizontal = 20.dp, vertical = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .width(160.dp)
+                .height(32.dp)
+                .clip(RoundedCornerShape(10.dp))
+                .background(shimmerBrush)
+        )
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(176.dp)
+                .clip(RoundedCornerShape(22.dp))
+                .background(shimmerBrush)
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            repeat(4) {
+                Box(
+                    modifier = Modifier
+                        .width(78.dp)
+                        .height(34.dp)
+                        .clip(RoundedCornerShape(17.dp))
+                        .background(shimmerBrush)
+                )
+            }
+        }
+        repeat(5) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(54.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(shimmerBrush)
+                )
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth(0.7f)
+                            .height(14.dp)
+                            .clip(RoundedCornerShape(6.dp))
+                            .background(shimmerBrush)
+                    )
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth(0.45f)
+                            .height(12.dp)
+                            .clip(RoundedCornerShape(6.dp))
+                            .background(shimmerBrush)
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
 fun AmbientBackdrop(
     accentColor: Color,
     modifier: Modifier = Modifier
 ) {
     val animatedAccent by animateColorAsState(
         targetValue = accentColor,
-        animationSpec = tween(durationMillis = 700),
+        animationSpec = tween(durationMillis = 650),
         label = "ambientAccent"
     )
 
@@ -80,8 +220,8 @@ fun AmbientBackdrop(
             .background(
                 Brush.radialGradient(
                     colors = listOf(
-                        animatedAccent.copy(alpha = 0.26f),
-                        animatedAccent.copy(alpha = 0.08f),
+                        animatedAccent.copy(alpha = 0.24f),
+                        animatedAccent.copy(alpha = 0.07f),
                         Color.Transparent
                     ),
                     center = Offset(240f, 180f),
@@ -91,7 +231,7 @@ fun AmbientBackdrop(
             .background(
                 Brush.radialGradient(
                     colors = listOf(
-                        AccentViolet.copy(alpha = 0.14f),
+                        AccentViolet.copy(alpha = 0.12f),
                         Color.Transparent
                     ),
                     center = Offset(920f, 1100f),
@@ -187,28 +327,15 @@ fun QuickPickCard(
             modifier = Modifier.fillMaxSize(),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Box(
+            SmoothArtwork(
+                url = track.thumbnailUrl,
+                contentDescription = track.title,
+                sizePx = 180,
+                fallbackIconSize = 22.dp,
                 modifier = Modifier
                     .size(60.dp)
-                    .background(SurfaceElevated),
-                contentAlignment = Alignment.Center
-            ) {
-                if (!track.thumbnailUrl.isNullOrBlank()) {
-                    AsyncImage(
-                        model = track.thumbnailUrl,
-                        contentDescription = track.title,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.matchParentSize()
-                    )
-                } else {
-                    Icon(
-                        imageVector = MusicIcons.MusicNote,
-                        contentDescription = null,
-                        tint = TextSecondary,
-                        modifier = Modifier.size(22.dp)
-                    )
-                }
-            }
+                    .background(SurfaceElevated)
+            )
             Column(
                 modifier = Modifier
                     .weight(1f)
@@ -269,20 +396,12 @@ fun TrackRow(
                 .background(SurfaceElevated),
             contentAlignment = Alignment.Center
         ) {
-            if (!track.thumbnailUrl.isNullOrBlank()) {
-                AsyncImage(
-                    model = track.thumbnailUrl,
-                    contentDescription = track.title,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.matchParentSize()
-                )
-            } else {
-                Icon(
-                    imageVector = MusicIcons.MusicNote,
-                    contentDescription = null,
-                    tint = TextSecondary
-                )
-            }
+            SmoothArtwork(
+                url = track.thumbnailUrl,
+                contentDescription = track.title,
+                sizePx = 180,
+                modifier = Modifier.matchParentSize()
+            )
             if (isActive) {
                 Box(
                     modifier = Modifier
@@ -311,11 +430,13 @@ fun TrackRow(
                 overflow = TextOverflow.Ellipsis
             )
             Spacer(modifier = Modifier.height(3.dp))
-            val subtitle = buildString {
-                append(track.artist.ifBlank { "Unknown Artist" })
-                if (track.durationSeconds > 0) {
-                    append(" • ")
-                    append(formatDuration(track.durationSeconds))
+            val subtitle = remember(track.artist, track.durationSeconds) {
+                buildString {
+                    append(track.artist.ifBlank { "Unknown Artist" })
+                    if (track.durationSeconds > 0) {
+                        append(" • ")
+                        append(formatDuration(track.durationSeconds))
+                    }
                 }
             }
             Text(
@@ -357,23 +478,14 @@ fun CollectionCard(
             borderColor = GlassBorderSubtle,
             modifier = Modifier.size(156.dp)
         ) {
-            if (!collection.thumbnailUrl.isNullOrBlank()) {
-                AsyncImage(
-                    model = collection.thumbnailUrl,
-                    contentDescription = collection.title,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.matchParentSize()
-                )
-            } else {
-                Icon(
-                    imageVector = MusicIcons.LibraryMusic,
-                    contentDescription = null,
-                    tint = TextSecondary,
-                    modifier = Modifier
-                        .align(Alignment.Center)
-                        .size(44.dp)
-                )
-            }
+            SmoothArtwork(
+                url = collection.thumbnailUrl,
+                contentDescription = collection.title,
+                sizePx = 360,
+                fallbackIcon = MusicIcons.LibraryMusic,
+                fallbackIconSize = 44.dp,
+                modifier = Modifier.matchParentSize()
+            )
             if (collection.streamCount > 0) {
                 Box(
                     modifier = Modifier
@@ -413,6 +525,7 @@ fun CollectionCard(
 @Composable
 fun FloatingMiniPlayer(
     playerState: PlayerUiState,
+    progressFlow: StateFlow<PlaybackProgress>,
     accentColor: Color,
     onExpand: () -> Unit,
     onTogglePlayPause: () -> Unit,
@@ -420,13 +533,14 @@ fun FloatingMiniPlayer(
     modifier: Modifier = Modifier
 ) {
     val track = playerState.currentTrack ?: return
+    val haptic = LocalHapticFeedback.current
     val shape = RoundedCornerShape(20.dp)
 
     Surface(
         color = Color.Transparent,
         shape = shape,
         border = BorderStroke(1.dp, GlassBorder),
-        shadowElevation = 12.dp,
+        shadowElevation = 10.dp,
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 14.dp)
@@ -448,28 +562,15 @@ fun FloatingMiniPlayer(
                     .padding(horizontal = 12.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Box(
+                SmoothArtwork(
+                    url = track.thumbnailUrl,
+                    contentDescription = track.title,
+                    sizePx = 160,
                     modifier = Modifier
                         .size(46.dp)
                         .clip(RoundedCornerShape(12.dp))
-                        .background(SurfaceHighlight),
-                    contentAlignment = Alignment.Center
-                ) {
-                    if (!track.thumbnailUrl.isNullOrBlank()) {
-                        AsyncImage(
-                            model = track.thumbnailUrl,
-                            contentDescription = track.title,
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier.matchParentSize()
-                        )
-                    } else {
-                        Icon(
-                            imageVector = MusicIcons.MusicNote,
-                            contentDescription = null,
-                            tint = TextSecondary
-                        )
-                    }
-                }
+                        .background(SurfaceHighlight)
+                )
 
                 Spacer(modifier = Modifier.width(12.dp))
 
@@ -490,14 +591,24 @@ fun FloatingMiniPlayer(
                     )
                 }
 
-                IconButton(onClick = onTogglePlayPause) {
+                IconButton(
+                    onClick = {
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        onTogglePlayPause()
+                    }
+                ) {
                     Icon(
                         imageVector = if (playerState.isPlaying) MusicIcons.Pause else MusicIcons.PlayArrow,
                         contentDescription = if (playerState.isPlaying) "Pause" else "Play",
                         tint = TextPrimary
                     )
                 }
-                IconButton(onClick = onSkipNext) {
+                IconButton(
+                    onClick = {
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        onSkipNext()
+                    }
+                ) {
                     Icon(
                         imageVector = MusicIcons.SkipNext,
                         contentDescription = "Next",
@@ -506,21 +617,33 @@ fun FloatingMiniPlayer(
                 }
             }
 
-            val progress = if (playerState.durationMs > 0L) {
-                (playerState.positionMs.toFloat() / playerState.durationMs.toFloat()).coerceIn(0f, 1f)
-            } else {
-                0f
-            }
-            LinearProgressIndicator(
-                progress = { progress },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(2.5.dp),
-                color = accentColor,
-                trackColor = Color.White.copy(alpha = 0.1f)
+            MiniPlayerProgressBar(
+                progressFlow = progressFlow,
+                accentColor = accentColor
             )
         }
     }
+}
+
+@Composable
+private fun MiniPlayerProgressBar(
+    progressFlow: StateFlow<PlaybackProgress>,
+    accentColor: Color
+) {
+    val progressState by progressFlow.collectAsState()
+    val fraction = if (progressState.durationMs > 0L) {
+        (progressState.positionMs.toFloat() / progressState.durationMs.toFloat()).coerceIn(0f, 1f)
+    } else {
+        0f
+    }
+    LinearProgressIndicator(
+        progress = { fraction },
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(2.5.dp),
+        color = accentColor,
+        trackColor = Color.White.copy(alpha = 0.1f)
+    )
 }
 
 @Composable
@@ -543,7 +666,7 @@ fun FloatingNavDock(
             color = GlassDockBg,
             shape = RoundedCornerShape(28.dp),
             border = BorderStroke(1.dp, GlassBorder),
-            shadowElevation = 14.dp,
+            shadowElevation = 12.dp,
             modifier = Modifier.weight(1f)
         ) {
             Row(
@@ -593,7 +716,7 @@ fun FloatingNavDock(
             color = GlassDockBg,
             shape = CircleShape,
             border = BorderStroke(1.dp, GlassBorder),
-            shadowElevation = 14.dp,
+            shadowElevation = 12.dp,
             modifier = Modifier
                 .size(54.dp)
                 .clip(CircleShape)
@@ -625,7 +748,7 @@ fun GlassNavRail(
         color = GlassDockBg,
         shape = RoundedCornerShape(24.dp),
         border = BorderStroke(1.dp, GlassBorder),
-        shadowElevation = 14.dp,
+        shadowElevation = 12.dp,
         modifier = modifier
             .statusBarsPadding()
             .navigationBarsPadding()
@@ -723,14 +846,12 @@ fun FeaturedTrackHeroCard(
             .border(1.dp, GlassBorder, shape)
             .clickable(onClick = onPlayClick)
     ) {
-        if (!track.thumbnailUrl.isNullOrBlank()) {
-            AsyncImage(
-                model = track.thumbnailUrl,
-                contentDescription = track.title,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.matchParentSize()
-            )
-        }
+        SmoothArtwork(
+            url = track.thumbnailUrl,
+            contentDescription = track.title,
+            sizePx = 640,
+            modifier = Modifier.matchParentSize()
+        )
         Box(
             modifier = Modifier
                 .matchParentSize()

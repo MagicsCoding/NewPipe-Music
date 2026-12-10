@@ -3,6 +3,8 @@ package org.schabi.newpipe.music.ui
 import android.content.res.Configuration
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
@@ -14,9 +16,14 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
@@ -65,6 +72,15 @@ fun MusicApp(
     val isAudioControlsOpen by viewModel.isAudioControlsOpen.collectAsState()
     val isSettingsOpen by viewModel.isSettingsOpen.collectAsState()
     val playlistPickerTrack by viewModel.playlistPickerTrack.collectAsState()
+
+    val snackbarHostState = remember { SnackbarHostState() }
+    val discoverListState = rememberLazyListState()
+
+    LaunchedEffect(Unit) {
+        viewModel.snackbarEvents.collect { message ->
+            snackbarHostState.showSnackbar(message)
+        }
+    }
 
     val activeTrack = playerState.currentTrack
     val dynamicAccent = ambientAccentFor(activeTrack?.title ?: activeTrack?.artist)
@@ -115,48 +131,56 @@ fun MusicApp(
                         .fillMaxSize()
                 ) {
                     val activeUrl = activeTrack?.url
-                    when (selectedTab) {
-                        MusicTab.DISCOVER -> DiscoverScreen(
-                            homeState = homeState,
-                            selectedService = selectedService,
-                            activeTrackUrl = activeUrl,
-                            accentColor = dynamicAccent,
-                            isLandscape = isLandscape,
-                            bottomContentPadding = bottomOverlayPadding,
-                            onSelectService = { viewModel.selectService(it) },
-                            onTrackClick = { track, list -> viewModel.playTrack(track, list) },
-                            onCollectionClick = { collection ->
-                                viewModel.selectTab(MusicTab.LIBRARY)
-                                viewModel.openCollection(collection)
-                            },
-                            onMoodClick = { mood -> viewModel.openMood(mood) },
-                            onDownloadTrack = onDownloadTrack,
-                            onOpenEqualizer = { viewModel.setEqualizerOpen(true) },
-                            onOpenSettings = { viewModel.setSettingsOpen(true) }
-                        )
+                    Crossfade(
+                        targetState = selectedTab,
+                        animationSpec = tween(durationMillis = 220),
+                        label = "tabCrossfade"
+                    ) { tab ->
+                        when (tab) {
+                            MusicTab.DISCOVER -> DiscoverScreen(
+                                homeState = homeState,
+                                selectedService = selectedService,
+                                activeTrackUrl = activeUrl,
+                                accentColor = dynamicAccent,
+                                isLandscape = isLandscape,
+                                bottomContentPadding = bottomOverlayPadding,
+                                onRefresh = { viewModel.refreshAll() },
+                                onSelectService = { viewModel.selectService(it) },
+                                onTrackClick = { track, list -> viewModel.playTrack(track, list) },
+                                onCollectionClick = { collection ->
+                                    viewModel.selectTab(MusicTab.LIBRARY)
+                                    viewModel.openCollection(collection)
+                                },
+                                onMoodClick = { mood -> viewModel.openMood(mood) },
+                                onDownloadTrack = onDownloadTrack,
+                                onOpenEqualizer = { viewModel.setEqualizerOpen(true) },
+                                onOpenSettings = { viewModel.setSettingsOpen(true) },
+                                listState = discoverListState
+                            )
 
-                        MusicTab.CHARTS -> ExploreScreen(
-                            homeState = homeState,
-                            activeTrackUrl = activeUrl,
-                            isLandscape = isLandscape,
-                            bottomContentPadding = bottomOverlayPadding,
-                            onMoodClick = { mood -> viewModel.openMood(mood) },
-                            onTrackClick = { track, list -> viewModel.playTrack(track, list) },
-                            onDownloadTrack = onDownloadTrack
-                        )
+                            MusicTab.CHARTS -> ExploreScreen(
+                                homeState = homeState,
+                                activeTrackUrl = activeUrl,
+                                isLandscape = isLandscape,
+                                bottomContentPadding = bottomOverlayPadding,
+                                onMoodClick = { mood -> viewModel.openMood(mood) },
+                                onTrackClick = { track, list -> viewModel.playTrack(track, list) },
+                                onDownloadTrack = onDownloadTrack
+                            )
 
-                        MusicTab.LIBRARY -> LibraryScreen(
-                            homeState = homeState,
-                            collectionDetail = collectionDetail,
-                            activeTrackUrl = activeUrl,
-                            bottomContentPadding = bottomOverlayPadding,
-                            onTrackClick = { track, list -> viewModel.playTrack(track, list) },
-                            onPlayShuffled = { tracks -> viewModel.playShuffled(tracks) },
-                            onCollectionClick = { collection -> viewModel.openCollection(collection) },
-                            onCloseCollection = { viewModel.closeCollection() },
-                            onArtistClick = { artist -> viewModel.openArtist(artist) },
-                            onDownloadTrack = onDownloadTrack
-                        )
+                            MusicTab.LIBRARY -> LibraryScreen(
+                                homeState = homeState,
+                                collectionDetail = collectionDetail,
+                                activeTrackUrl = activeUrl,
+                                bottomContentPadding = bottomOverlayPadding,
+                                onTrackClick = { track, list -> viewModel.playTrack(track, list) },
+                                onPlayShuffled = { tracks -> viewModel.playShuffled(tracks) },
+                                onCollectionClick = { collection -> viewModel.openCollection(collection) },
+                                onCloseCollection = { viewModel.closeCollection() },
+                                onArtistClick = { artist -> viewModel.openArtist(artist) },
+                                onDownloadTrack = onDownloadTrack
+                            )
+                        }
                     }
 
                     androidx.compose.animation.AnimatedVisibility(
@@ -224,13 +248,24 @@ fun MusicApp(
                             ),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        FloatingMiniPlayer(
-                            playerState = playerState,
-                            accentColor = dynamicAccent,
-                            onExpand = { viewModel.setNowPlayingExpanded(true) },
-                            onTogglePlayPause = { viewModel.togglePlayPause() },
-                            onSkipNext = { viewModel.skipNext() }
+                        SnackbarHost(
+                            hostState = snackbarHostState,
+                            modifier = Modifier.padding(horizontal = 14.dp)
                         )
+                        androidx.compose.animation.AnimatedVisibility(
+                            visible = activeTrack != null,
+                            enter = fadeIn() + slideInVertically(initialOffsetY = { it / 2 }),
+                            exit = fadeOut() + slideOutVertically(targetOffsetY = { it / 2 })
+                        ) {
+                            FloatingMiniPlayer(
+                                playerState = playerState,
+                                progressFlow = viewModel.playbackProgress,
+                                accentColor = dynamicAccent,
+                                onExpand = { viewModel.setNowPlayingExpanded(true) },
+                                onTogglePlayPause = { viewModel.togglePlayPause() },
+                                onSkipNext = { viewModel.skipNext() }
+                            )
+                        }
                         if (!isLandscape && !searchState.isOpen) {
                             FloatingNavDock(
                                 selectedTab = selectedTab,
@@ -254,6 +289,7 @@ fun MusicApp(
             ) {
                 NowPlayingSheet(
                     playerState = playerState,
+                    progressFlow = viewModel.playbackProgress,
                     relatedTracks = relatedTracks,
                     lyricsState = lyricsState,
                     sleepTimerRemainingSec = sleepTimerRemainingSec,

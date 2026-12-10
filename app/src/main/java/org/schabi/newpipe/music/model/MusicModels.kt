@@ -1,5 +1,6 @@
 package org.schabi.newpipe.music.model
 
+import androidx.compose.runtime.Immutable
 import org.schabi.newpipe.extractor.ServiceList
 import org.schabi.newpipe.extractor.stream.StreamInfoItem
 
@@ -41,6 +42,7 @@ enum class SearchFilter(val label: String, val contentFilter: String) {
     YOUTUBE("YouTube", "videos")
 }
 
+@Immutable
 data class MusicTrack(
     val url: String,
     val title: String,
@@ -53,6 +55,7 @@ data class MusicTrack(
     val rawItem: StreamInfoItem? = null
 )
 
+@Immutable
 data class MusicCollection(
     val url: String,
     val title: String,
@@ -64,6 +67,7 @@ data class MusicCollection(
     val localPlaylistId: Long = -1L
 )
 
+@Immutable
 data class MusicArtist(
     val url: String,
     val name: String,
@@ -72,6 +76,7 @@ data class MusicArtist(
     val serviceId: Int = 0
 )
 
+@Immutable
 data class ArtistDetailData(
     val artist: MusicArtist,
     val bannerUrl: String? = null,
@@ -80,23 +85,27 @@ data class ArtistDetailData(
     val isSubscribed: Boolean = false
 )
 
+@Immutable
 data class LyricLine(
     val startMs: Long,
     val text: String
 )
 
+@Immutable
 data class LyricsUiState(
     val isLoading: Boolean = false,
     val lines: List<LyricLine> = emptyList(),
     val languageLabel: String? = null
 )
 
+@Immutable
 data class MoodGenreChip(
     val title: String,
     val query: String,
     val accentHex: Long
 )
 
+@Immutable
 data class EqualizerBandState(
     val bandIndex: Short,
     val centerFreqHz: Int,
@@ -105,6 +114,7 @@ data class EqualizerBandState(
     val maxLevelMb: Short
 )
 
+@Immutable
 data class EqualizerUiState(
     val isSupported: Boolean = false,
     val isEnabled: Boolean = false,
@@ -113,14 +123,19 @@ data class EqualizerUiState(
     val bands: List<EqualizerBandState> = emptyList()
 )
 
+@Immutable
+data class PlaybackProgress(
+    val positionMs: Long = 0L,
+    val durationMs: Long = 0L,
+    val bufferPercent: Int = 0
+)
+
+@Immutable
 data class PlayerUiState(
     val isConnected: Boolean = false,
     val currentTrack: MusicTrack? = null,
     val isPlaying: Boolean = false,
     val isBuffering: Boolean = false,
-    val positionMs: Long = 0L,
-    val durationMs: Long = 0L,
-    val bufferPercent: Int = 0,
     val repeatMode: Int = 0,
     val isShuffled: Boolean = false,
     val playbackMode: PlaybackMode = PlaybackMode.SONG,

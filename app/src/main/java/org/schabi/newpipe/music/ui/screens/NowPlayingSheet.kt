@@ -8,6 +8,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -41,7 +42,9 @@ import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -50,21 +53,25 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import coil3.compose.AsyncImage
+import kotlinx.coroutines.flow.StateFlow
 import org.schabi.newpipe.music.model.LyricsUiState
 import org.schabi.newpipe.music.model.MusicTrack
 import org.schabi.newpipe.music.model.PlaybackMode
+import org.schabi.newpipe.music.model.PlaybackProgress
 import org.schabi.newpipe.music.model.PlayerUiState
 import org.schabi.newpipe.music.ui.components.GlassIconButton
+import org.schabi.newpipe.music.ui.components.SmoothArtwork
 import org.schabi.newpipe.music.ui.components.TrackRow
 import org.schabi.newpipe.music.ui.components.formatDurationMs
 import org.schabi.newpipe.music.ui.icons.MusicIcons
@@ -80,6 +87,7 @@ import org.schabi.newpipe.music.ui.theme.TextSecondary
 @Composable
 fun NowPlayingSheet(
     playerState: PlayerUiState,
+    progressFlow: StateFlow<PlaybackProgress>,
     relatedTracks: List<MusicTrack>,
     lyricsState: LyricsUiState,
     sleepTimerRemainingSec: Int?,
@@ -105,6 +113,7 @@ fun NowPlayingSheet(
     val track = playerState.currentTrack ?: return
     var selectedBottomTab by remember { mutableIntStateOf(0) }
     var isQueueExpanded by remember { mutableStateOf(false) }
+    var dragOffsetY by remember { mutableFloatStateOf(0f) }
 
     val artScale by animateFloatAsState(
         targetValue = if (playerState.isPlaying) 1f else 0.9f,
@@ -118,16 +127,33 @@ fun NowPlayingSheet(
     Box(
         modifier = modifier
             .fillMaxSize()
+            .graphicsLayer { translationY = dragOffsetY.coerceAtLeast(0f) }
+            .pointerInput(isQueueExpanded) {
+                if (!isQueueExpanded) {
+                    detectVerticalDragGestures(
+                        onDragEnd = {
+                            if (dragOffsetY > 180f) {
+                                onCollapse()
+                            }
+                            dragOffsetY = 0f
+                        },
+                        onDragCancel = { dragOffsetY = 0f },
+                        onVerticalDrag = { _, dragAmount ->
+                            dragOffsetY = (dragOffsetY + dragAmount).coerceAtLeast(0f)
+                        }
+                    )
+                }
+            }
             .background(ObsidianBg)
     ) {
         if (!track.thumbnailUrl.isNullOrBlank() && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            AsyncImage(
-                model = track.thumbnailUrl,
+            SmoothArtwork(
+                url = track.thumbnailUrl,
                 contentDescription = null,
-                contentScale = ContentScale.Crop,
+                sizePx = 120,
                 modifier = Modifier
                     .fillMaxSize()
-                    .blur(64.dp)
+                    .blur(48.dp)
             )
         }
         Box(
@@ -148,6 +174,7 @@ fun NowPlayingSheet(
             LandscapeNowPlayingContent(
                 track = track,
                 playerState = playerState,
+                progressFlow = progressFlow,
                 relatedTracks = relatedTracks,
                 lyricsState = lyricsState,
                 sleepTimerRemainingSec = sleepTimerRemainingSec,
@@ -175,6 +202,7 @@ fun NowPlayingSheet(
             PortraitNowPlayingContent(
                 track = track,
                 playerState = playerState,
+                progressFlow = progressFlow,
                 relatedTracks = relatedTracks,
                 lyricsState = lyricsState,
                 sleepTimerRemainingSec = sleepTimerRemainingSec,
@@ -214,6 +242,7 @@ fun NowPlayingSheet(
 private fun LandscapeNowPlayingContent(
     track: MusicTrack,
     playerState: PlayerUiState,
+    progressFlow: StateFlow<PlaybackProgress>,
     relatedTracks: List<MusicTrack>,
     lyricsState: LyricsUiState,
     sleepTimerRemainingSec: Int?,
@@ -279,9 +308,12 @@ private fun LandscapeNowPlayingContent(
                     .weight(1f)
                     .padding(vertical = 12.dp)
                     .aspectRatio(1f)
-                    .scale(artScale)
+                    .graphicsLayer {
+                        scaleX = artScale
+                        scaleY = artScale
+                    }
                     .shadow(
-                        elevation = 24.dp,
+                        elevation = 20.dp,
                         shape = RoundedCornerShape(24.dp),
                         ambientColor = accentColor,
                         spotColor = accentColor
@@ -291,21 +323,13 @@ private fun LandscapeNowPlayingContent(
                     .border(1.dp, GlassBorder, RoundedCornerShape(24.dp)),
                 contentAlignment = Alignment.Center
             ) {
-                if (!track.thumbnailUrl.isNullOrBlank()) {
-                    AsyncImage(
-                        model = track.thumbnailUrl,
-                        contentDescription = track.title,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.matchParentSize()
-                    )
-                } else {
-                    Icon(
-                        imageVector = MusicIcons.MusicNote,
-                        contentDescription = null,
-                        tint = TextSecondary,
-                        modifier = Modifier.size(64.dp)
-                    )
-                }
+                SmoothArtwork(
+                    url = track.thumbnailUrl,
+                    contentDescription = track.title,
+                    sizePx = 720,
+                    fallbackIconSize = 64.dp,
+                    modifier = Modifier.matchParentSize()
+                )
             }
         }
 
@@ -319,6 +343,7 @@ private fun LandscapeNowPlayingContent(
             TrackMetaAndScrubber(
                 track = track,
                 playerState = playerState,
+                progressFlow = progressFlow,
                 sleepTimerRemainingSec = sleepTimerRemainingSec,
                 accentColor = accentColor,
                 onSeekTo = onSeekTo,
@@ -384,7 +409,7 @@ private fun LandscapeNowPlayingContent(
 
                         1 -> SyncedLyricsPanel(
                             lyricsState = lyricsState,
-                            positionMs = playerState.positionMs,
+                            progressFlow = progressFlow,
                             accentColor = accentColor,
                             onSeekTo = onSeekTo,
                             modifier = Modifier.fillMaxSize()
@@ -414,6 +439,7 @@ private fun LandscapeNowPlayingContent(
 private fun PortraitNowPlayingContent(
     track: MusicTrack,
     playerState: PlayerUiState,
+    progressFlow: StateFlow<PlaybackProgress>,
     relatedTracks: List<MusicTrack>,
     lyricsState: LyricsUiState,
     sleepTimerRemainingSec: Int?,
@@ -481,9 +507,12 @@ private fun PortraitNowPlayingContent(
                     modifier = Modifier
                         .fillMaxWidth(0.9f)
                         .aspectRatio(1f)
-                        .scale(artScale)
+                        .graphicsLayer {
+                            scaleX = artScale
+                            scaleY = artScale
+                        }
                         .shadow(
-                            elevation = 24.dp,
+                            elevation = 20.dp,
                             shape = RoundedCornerShape(24.dp),
                             ambientColor = accentColor,
                             spotColor = accentColor
@@ -493,26 +522,19 @@ private fun PortraitNowPlayingContent(
                         .border(1.dp, GlassBorder, RoundedCornerShape(24.dp)),
                     contentAlignment = Alignment.Center
                 ) {
-                    if (!track.thumbnailUrl.isNullOrBlank()) {
-                        AsyncImage(
-                            model = track.thumbnailUrl,
-                            contentDescription = track.title,
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier.matchParentSize()
-                        )
-                    } else {
-                        Icon(
-                            imageVector = MusicIcons.MusicNote,
-                            contentDescription = null,
-                            tint = TextSecondary,
-                            modifier = Modifier.size(72.dp)
-                        )
-                    }
+                    SmoothArtwork(
+                        url = track.thumbnailUrl,
+                        contentDescription = track.title,
+                        sizePx = 720,
+                        fallbackIconSize = 72.dp,
+                        modifier = Modifier.matchParentSize()
+                    )
                 }
 
                 TrackMetaAndScrubber(
                     track = track,
                     playerState = playerState,
+                    progressFlow = progressFlow,
                     sleepTimerRemainingSec = sleepTimerRemainingSec,
                     accentColor = accentColor,
                     onSeekTo = onSeekTo,
@@ -582,7 +604,7 @@ private fun PortraitNowPlayingContent(
 
                         1 -> SyncedLyricsPanel(
                             lyricsState = lyricsState,
-                            positionMs = playerState.positionMs,
+                            progressFlow = progressFlow,
                             accentColor = accentColor,
                             onSeekTo = onSeekTo,
                             modifier = Modifier
@@ -615,7 +637,7 @@ private fun PortraitNowPlayingContent(
 @Composable
 private fun SyncedLyricsPanel(
     lyricsState: LyricsUiState,
-    positionMs: Long,
+    progressFlow: StateFlow<PlaybackProgress>,
     accentColor: Color,
     onSeekTo: (Long) -> Unit,
     modifier: Modifier = Modifier
@@ -641,7 +663,8 @@ private fun SyncedLyricsPanel(
         return
     }
 
-    val activeIndex = lyricsState.lines.indexOfLast { it.startMs <= positionMs }
+    val progress by progressFlow.collectAsState()
+    val activeIndex = lyricsState.lines.indexOfLast { it.startMs <= progress.positionMs }
     val listState = rememberLazyListState()
 
     LaunchedEffect(activeIndex) {
@@ -690,6 +713,7 @@ private fun SyncedLyricsPanel(
 private fun TrackMetaAndScrubber(
     track: MusicTrack,
     playerState: PlayerUiState,
+    progressFlow: StateFlow<PlaybackProgress>,
     sleepTimerRemainingSec: Int?,
     accentColor: Color,
     onSeekTo: (Long) -> Unit,
@@ -754,45 +778,59 @@ private fun TrackMetaAndScrubber(
 
         Spacer(modifier = Modifier.height(10.dp))
 
-        val duration = playerState.durationMs.coerceAtLeast(1L)
-        var draggingPosition by remember(track.url) { mutableStateOf<Float?>(null) }
-        val sliderValue = draggingPosition
-            ?: (playerState.positionMs.toFloat() / duration.toFloat()).coerceIn(0f, 1f)
-
-        Slider(
-            value = sliderValue,
-            onValueChange = { draggingPosition = it },
-            onValueChangeFinished = {
-                draggingPosition?.let { fraction ->
-                    onSeekTo((fraction * duration).toLong())
-                }
-                draggingPosition = null
-            },
-            colors = SliderDefaults.colors(
-                thumbColor = TextPrimary,
-                activeTrackColor = TextPrimary,
-                inactiveTrackColor = Color.White.copy(alpha = 0.2f)
-            ),
-            modifier = Modifier.fillMaxWidth()
+        IsolatedTrackScrubber(
+            trackUrl = track.url,
+            progressFlow = progressFlow,
+            onSeekTo = onSeekTo
         )
+    }
+}
 
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Text(
-                text = formatDurationMs(
-                    draggingPosition?.let { (it * duration).toLong() } ?: playerState.positionMs
-                ),
-                style = MaterialTheme.typography.labelSmall,
-                color = TextSecondary
-            )
-            Text(
-                text = formatDurationMs(playerState.durationMs),
-                style = MaterialTheme.typography.labelSmall,
-                color = TextSecondary
-            )
-        }
+@Composable
+private fun IsolatedTrackScrubber(
+    trackUrl: String,
+    progressFlow: StateFlow<PlaybackProgress>,
+    onSeekTo: (Long) -> Unit
+) {
+    val progress by progressFlow.collectAsState()
+    val duration = progress.durationMs.coerceAtLeast(1L)
+    var draggingPosition by remember(trackUrl) { mutableStateOf<Float?>(null) }
+    val sliderValue = draggingPosition
+        ?: (progress.positionMs.toFloat() / duration.toFloat()).coerceIn(0f, 1f)
+
+    Slider(
+        value = sliderValue,
+        onValueChange = { draggingPosition = it },
+        onValueChangeFinished = {
+            draggingPosition?.let { fraction ->
+                onSeekTo((fraction * duration).toLong())
+            }
+            draggingPosition = null
+        },
+        colors = SliderDefaults.colors(
+            thumbColor = TextPrimary,
+            activeTrackColor = TextPrimary,
+            inactiveTrackColor = Color.White.copy(alpha = 0.2f)
+        ),
+        modifier = Modifier.fillMaxWidth()
+    )
+
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Text(
+            text = formatDurationMs(
+                draggingPosition?.let { (it * duration).toLong() } ?: progress.positionMs
+            ),
+            style = MaterialTheme.typography.labelSmall,
+            color = TextSecondary
+        )
+        Text(
+            text = formatDurationMs(progress.durationMs),
+            style = MaterialTheme.typography.labelSmall,
+            color = TextSecondary
+        )
     }
 }
 
@@ -806,6 +844,7 @@ private fun PlaybackControlsRow(
     onSkipNext: () -> Unit,
     onCycleRepeat: () -> Unit
 ) {
+    val haptic = LocalHapticFeedback.current
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -819,7 +858,13 @@ private fun PlaybackControlsRow(
             )
         }
 
-        IconButton(onClick = onSkipPrevious, modifier = Modifier.size(52.dp)) {
+        IconButton(
+            onClick = {
+                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                onSkipPrevious()
+            },
+            modifier = Modifier.size(52.dp)
+        ) {
             Icon(
                 imageVector = MusicIcons.SkipPrevious,
                 contentDescription = "Previous",
@@ -832,14 +877,17 @@ private fun PlaybackControlsRow(
             modifier = Modifier
                 .size(68.dp)
                 .shadow(
-                    elevation = 18.dp,
+                    elevation = 16.dp,
                     shape = CircleShape,
                     ambientColor = accentColor,
                     spotColor = accentColor
                 )
                 .clip(CircleShape)
                 .background(TextPrimary)
-                .clickable(onClick = onTogglePlayPause),
+                .clickable {
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    onTogglePlayPause()
+                },
             contentAlignment = Alignment.Center
         ) {
             if (playerState.isBuffering) {
@@ -858,7 +906,13 @@ private fun PlaybackControlsRow(
             }
         }
 
-        IconButton(onClick = onSkipNext, modifier = Modifier.size(52.dp)) {
+        IconButton(
+            onClick = {
+                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                onSkipNext()
+            },
+            modifier = Modifier.size(52.dp)
+        ) {
             Icon(
                 imageVector = MusicIcons.SkipNext,
                 contentDescription = "Next",

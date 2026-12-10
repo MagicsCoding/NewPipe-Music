@@ -7,8 +7,11 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.map
@@ -26,6 +29,7 @@ import org.schabi.newpipe.music.model.MusicServiceSource
 import org.schabi.newpipe.music.model.MusicTab
 import org.schabi.newpipe.music.model.MusicTrack
 import org.schabi.newpipe.music.model.PlaybackMode
+import org.schabi.newpipe.music.model.PlaybackProgress
 import org.schabi.newpipe.music.model.PlayerUiState
 import org.schabi.newpipe.music.model.SearchFilter
 import org.schabi.newpipe.music.player.MusicPlayerBridge
@@ -110,7 +114,11 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
     private val _sleepTimerRemainingSec = MutableStateFlow<Int?>(null)
     val sleepTimerRemainingSec: StateFlow<Int?> = _sleepTimerRemainingSec.asStateFlow()
 
+    private val _snackbarEvents = MutableSharedFlow<String>(extraBufferCapacity = 4)
+    val snackbarEvents: SharedFlow<String> = _snackbarEvents.asSharedFlow()
+
     val playerState: StateFlow<PlayerUiState> = playerBridge.playerState
+    val playbackProgress: StateFlow<PlaybackProgress> = playerBridge.playbackProgress
     val equalizerState: StateFlow<EqualizerUiState> = playerBridge.equalizerState
 
     private var suggestionJob: Job? = null
@@ -338,6 +346,9 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
             }
             val updatedArtists = repository.getSubscribedArtists()
             _homeState.update { it.copy(subscribedArtists = updatedArtists) }
+            _snackbarEvents.tryEmit(
+                if (newStatus) "Following ${currentDetail.artist.name}" else "Unfollowed ${currentDetail.artist.name}"
+            )
         }
     }
 
@@ -354,6 +365,7 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
             if (repository.addTrackToPlaylist(playlistId, track)) {
                 val updated = repository.getLocalPlaylists()
                 _homeState.update { it.copy(localPlaylists = updated) }
+                _snackbarEvents.tryEmit("Added to playlist")
             }
             _playlistPickerTrack.value = null
         }
@@ -364,6 +376,7 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
             if (repository.createPlaylistWithTrack(name, track)) {
                 val updated = repository.getLocalPlaylists()
                 _homeState.update { it.copy(localPlaylists = updated) }
+                _snackbarEvents.tryEmit("Created \"$name\"")
             }
             _playlistPickerTrack.value = null
         }
@@ -387,8 +400,10 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
         sleepTimerJob?.cancel()
         if (minutes <= 0) {
             _sleepTimerRemainingSec.value = null
+            _snackbarEvents.tryEmit("Sleep timer turned off")
             return
         }
+        _snackbarEvents.tryEmit("Sleep timer set for $minutes min")
         sleepTimerJob = viewModelScope.launch {
             var remaining = minutes * 60
             while (remaining > 0) {
@@ -405,6 +420,7 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             if (repository.clearListeningHistory()) {
                 _homeState.update { it.copy(listenAgain = emptyList()) }
+                _snackbarEvents.tryEmit("Listening history cleared")
             }
         }
     }
