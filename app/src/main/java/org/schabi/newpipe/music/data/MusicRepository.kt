@@ -170,8 +170,7 @@ class MusicRepository(private val context: Context) {
         SearchResults(tracks = tracks, collections = collections, artists = artists)
     }
 
-    suspend fun getRelatedRadioTracks(streamUrl: String, serviceId: Int = youtubeServiceId): List<MusicTrack> =
-        withContext(Dispatchers.IO) {
+    suspend fun getRelatedRadioTracks(streamUrl: String, serviceId: Int = youtubeServiceId): List<MusicTrack> = withContext(Dispatchers.IO) {
             val streamInfo = runCatching {
                 ExtractorHelper.getStreamInfo(serviceId, streamUrl, false).await()
             }.getOrNull() ?: return@withContext emptyList()
@@ -181,8 +180,7 @@ class MusicRepository(private val context: Context) {
                 .map { it.toMusicTrack() }
         }
 
-    suspend fun getRemotePlaylistTracks(playlistUrl: String, serviceId: Int = youtubeServiceId): List<MusicTrack> =
-        withContext(Dispatchers.IO) {
+    suspend fun getRemotePlaylistTracks(playlistUrl: String, serviceId: Int = youtubeServiceId): List<MusicTrack> = withContext(Dispatchers.IO) {
             val playlistInfo = runCatching {
                 ExtractorHelper.getPlaylistInfo(serviceId, playlistUrl, false).await()
             }.getOrNull() ?: return@withContext emptyList()

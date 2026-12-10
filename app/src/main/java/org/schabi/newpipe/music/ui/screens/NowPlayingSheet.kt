@@ -314,8 +314,9 @@ fun NowPlayingSheet(
                     Tab(
                         selected = selectedBottomTab == 0,
                         onClick = {
-                            if (selectedBottomTab == 0) isQueueExpanded = !isQueueExpanded
-                            else {
+                            if (selectedBottomTab == 0) {
+                                isQueueExpanded = !isQueueExpanded
+                            } else {
                                 selectedBottomTab = 0
                                 isQueueExpanded = true
                             }
@@ -325,8 +326,9 @@ fun NowPlayingSheet(
                     Tab(
                         selected = selectedBottomTab == 1,
                         onClick = {
-                            if (selectedBottomTab == 1) isQueueExpanded = !isQueueExpanded
-                            else {
+                            if (selectedBottomTab == 1) {
+                                isQueueExpanded = !isQueueExpanded
+                            } else {
                                 selectedBottomTab = 1
                                 isQueueExpanded = true
                             }

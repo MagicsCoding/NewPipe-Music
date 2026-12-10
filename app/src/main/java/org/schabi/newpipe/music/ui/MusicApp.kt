@@ -167,6 +167,7 @@ fun MusicApp(
                             onMoodClick = { mood -> viewModel.openMood(mood) },
                             onDownloadTrack = onDownloadTrack
                         )
+
                         MusicTab.EXPLORE -> ExploreScreen(
                             homeState = homeState,
                             activeTrackUrl = activeUrl,
@@ -174,6 +175,7 @@ fun MusicApp(
                             onTrackClick = { track, list -> viewModel.playTrack(track, list) },
                             onDownloadTrack = onDownloadTrack
                         )
+
                         MusicTab.LIBRARY -> LibraryScreen(
                             homeState = homeState,
                             collectionDetail = collectionDetail,

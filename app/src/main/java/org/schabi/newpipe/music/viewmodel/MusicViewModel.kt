@@ -219,8 +219,7 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
 
     fun setEqualizerEnabled(enabled: Boolean) = playerBridge.setEqualizerEnabled(enabled)
     fun selectEqualizerPreset(index: Short) = playerBridge.selectEqualizerPreset(index)
-    fun setEqualizerBandLevel(bandIndex: Short, levelMb: Short) =
-        playerBridge.setEqualizerBandLevel(bandIndex, levelMb)
+    fun setEqualizerBandLevel(bandIndex: Short, levelMb: Short) = playerBridge.setEqualizerBandLevel(bandIndex, levelMb)
 
     override fun onCleared() {
         super.onCleared()

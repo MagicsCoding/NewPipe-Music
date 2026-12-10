@@ -119,7 +119,9 @@ class MusicPlayerBridge(private val context: Context) {
                     durationSeconds = info.duration,
                     serviceId = info.serviceId
                 )
+
                 currentItem != null -> currentItem.toMusicTrack()
+
                 else -> null
             }
             _playerState.update { state ->
@@ -225,6 +227,7 @@ class MusicPlayerBridge(private val context: Context) {
                     NavigationHelper.playOnBackgroundPlayer(context, queue, true)
                 }
             }
+
             PlaybackMode.VIDEO -> {
                 if (player.playerType != PlayerType.MAIN) {
                     NavigationHelper.playOnMainPlayer(context, queue, true)
