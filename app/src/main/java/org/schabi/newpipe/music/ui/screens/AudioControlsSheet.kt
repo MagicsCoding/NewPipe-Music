@@ -47,9 +47,7 @@ fun AudioControlsSheet(
     onUpdatePlaybackParams: (Float, Float, Boolean) -> Unit,
     onSetSleepTimerMinutes: (Int) -> Unit
 ) {
-    val currentSemitones = ((12.0 * ln(playerState.playbackPitch.toDouble().coerceAtLeast(0.25)) / ln(2.0))
-        .roundToInt())
-        .coerceIn(-12, 12)
+    val currentSemitones = (12.0 * ln(playerState.playbackPitch.toDouble().coerceAtLeast(0.25)) / ln(2.0)).roundToInt().coerceIn(-12, 12)
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
